@@ -1,3 +1,4 @@
 .pio/
 .vscode/
-src/wifi_secrets.h
+# Personal Wi-Fi credentials (see firmware/src/wifi_secrets.example.h)
+wifi_secrets.h

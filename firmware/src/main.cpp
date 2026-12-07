@@ -1,4 +1,4 @@
-// Lepro bridge: controls Lepro bulbs over Bluetooth from an ESP32-C3,
+// Open Lepro Lights bridge: controls Lepro bulbs over Bluetooth from an ESP32-C3,
 // without the Lepro app or cloud. Web page at http://lepro.local
 //
 //   BOOT button, short press: all on / all off
@@ -51,7 +51,7 @@ void setup() {
   Serial.begin(115200);
   for (uint32_t t0 = millis(); !Serial && millis() - t0 < 2000;) delay(10);
 
-  Serial.printf("\n=== Lepro bridge v%s ===\n", APP_VERSION);
+  Serial.printf("\n=== Open Lepro Lights v%s ===\n", APP_VERSION);
   Serial.printf("Crypto self-test: %s\n", lepro::selfTest() ? "OK" : "FAILED");
 
   net::begin();

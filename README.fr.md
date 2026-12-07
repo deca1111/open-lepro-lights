@@ -1,4 +1,7 @@
-# Pont Lepro BLE : piloter les ampoules Lepro en local avec un ESP32
+# Open Lepro Lights
+
+**Pilotez vos ampoules connectées Lepro en local : sans app, sans cloud, prêtes
+pour votre domotique.**
 
 [🇬🇧 English version](README.md)
 
@@ -55,14 +58,14 @@ connexion ouverte avec chaque ampoule.
 ## Installation
 
 ```sh
-git clone <ce dépôt>
-cd lepro-c3
+git clone https://github.com/deca1111/open-lepro-lights.git
+cd open-lepro-lights/firmware
 pio run -t upload        # compiler et flasher
 pio device monitor       # voir les messages (115200 bauds)
 ```
 
-Facultatif, pour développer : copiez `src/wifi_secrets.example.h` en
-`src/wifi_secrets.h` et indiquez-y votre Wi-Fi. Ce fichier est ignoré par
+Facultatif, pour développer : copiez `firmware/src/wifi_secrets.example.h` en
+`firmware/src/wifi_secrets.h` et indiquez-y votre Wi-Fi. Ce fichier est ignoré par
 git.
 
 ## Première configuration
@@ -139,9 +142,11 @@ de petites commandes JSON comme `{"d1":1}`. Le protocole complet est décrit
 dans [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ```
-lib/LeproBLE/   bibliothèque réutilisable : protocole (trames, CRC, AES) et client d'ampoule
-src/            le pont : gestion des ampoules, Wi-Fi, page et API web, console
-web/index.html  la page web, intégrée au firmware
+docs/PROTOCOL.md         le protocole Bluetooth des ampoules Lepro
+firmware/                le pont ESP32 (projet PlatformIO)
+  lib/LeproBLE/          bibliothèque réutilisable : protocole (trames, CRC, AES) et client d'ampoule
+  src/                   gestion des ampoules, Wi-Fi, page et API web, console
+  web/index.html         la page web, intégrée au firmware
 ```
 
 La bibliothèque `LeproBLE` ne dépend pas du reste et peut servir dans

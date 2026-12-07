@@ -1,4 +1,7 @@
-# Lepro BLE bridge: local control of Lepro smart bulbs with an ESP32
+# Open Lepro Lights
+
+**Control your Lepro smart bulbs locally: no app, no cloud, ready for your
+smart home.**
 
 [🇫🇷 Version française](README.fr.md)
 
@@ -53,14 +56,14 @@ keeps a connection open to each bulb.
 ## Install
 
 ```sh
-git clone <this repository>
-cd lepro-c3
+git clone https://github.com/deca1111/open-lepro-lights.git
+cd open-lepro-lights/firmware
 pio run -t upload        # build and flash
 pio device monitor       # watch the logs (115200 baud)
 ```
 
-Optional, for development: copy `src/wifi_secrets.example.h` to
-`src/wifi_secrets.h` and fill in your Wi-Fi. The file is ignored by git.
+Optional, for development: copy `firmware/src/wifi_secrets.example.h` to
+`firmware/src/wifi_secrets.h` and fill in your Wi-Fi. The file is ignored by git.
 
 ## First setup
 
@@ -133,9 +136,11 @@ session, then sends small JSON commands such as `{"d1":1}`. The full
 protocol is described in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ```
-lib/LeproBLE/   reusable library: protocol (frames, CRC, AES) and a bulb client
-src/            the bridge: bulb management, Wi-Fi, web page and API, console
-web/index.html  the web page, embedded in the firmware
+docs/PROTOCOL.md         the Bluetooth protocol of Lepro bulbs
+firmware/                the ESP32 bridge (PlatformIO project)
+  lib/LeproBLE/          reusable library: protocol (frames, CRC, AES) and a bulb client
+  src/                   bulb management, Wi-Fi, web page and API, console
+  web/index.html         the web page, embedded in the firmware
 ```
 
 The `LeproBLE` library does not depend on the rest and can be used in other
