@@ -5,7 +5,7 @@
 
 #include <vector>
 
-#define APP_VERSION "0.2.0"
+#define APP_VERSION "0.2.1"
 
 // ------------------------------------------------------------------- bulbs
 namespace bridge {
