@@ -63,8 +63,9 @@ connexion ouverte avec chaque ampoule.
 **Depuis le navigateur (le plus simple) :** ouvrez
 l'[installateur web](https://deca1111.github.io/open-lepro-lights/?lang=fr) dans Chrome ou Edge sur un ordinateur,
 branchez la carte et appuyez sur **Installer**. À la fin, choisissez
-**Logs & console** puis **Reset device** pour lire le mot de passe du réseau
-de configuration. Vous pouvez aussi télécharger l'image de la
+**Logs & console** : le mot de passe du réseau de configuration s'affiche en
+moins de 5 secondes (n'appuyez pas sur *Reset device*, il coupe la console
+sur ces cartes). Vous pouvez aussi télécharger l'image de la
 [dernière version](../../releases/latest) et la flasher à l'adresse 0 avec
 n'importe quel outil pour ESP32.
 
@@ -84,12 +85,14 @@ git.
 ## Première configuration
 
 1. Branchez la carte. Sans Wi-Fi configuré, elle ouvre son propre réseau
-   **`lepro-XXXX`**. Le mot de passe est **affiché dans le moniteur série** à
-   chaque démarrage (il est tiré au hasard, différent pour chaque carte).
+   **`lepro-XXXX`**. Le mot de passe est **affiché dans le moniteur série**
+   toutes les 5 secondes, jusqu'à ce qu'un téléphone s'y connecte (il est tiré
+   au hasard, différent pour chaque carte).
 2. Connectez votre téléphone à ce réseau. La page de configuration s'ouvre
    toute seule (sinon, allez sur http://192.168.4.1).
-3. Indiquez votre Wi-Fi dans **Réglages → Wi-Fi**. Le pont redémarre et le
-   rejoint.
+3. Indiquez votre Wi-Fi dans **Réglages → Wi-Fi**. Le pont l'essaie en gardant
+   son réseau de configuration ouvert, et la page vous dit si ça a marché (ou
+   pourquoi). Une fois connecté, il enregistre le Wi-Fi, redémarre et le rejoint.
 4. De retour sur votre Wi-Fi, ouvrez **http://lepro.local** (ou l'adresse IP
    affichée dans le moniteur série).
 5. Allumez vos ampoules, fermez l'app Lepro, ouvrez **Réglages** et appuyez
