@@ -1,0 +1,34 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Ajouter une ampoule Lepro",
+        "description": "Choisissez l'ampoule à ajouter. Les ampoules déjà ajoutées ne sont pas listées.",
+        "data": {
+          "address": "Ampoule"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "{name}",
+        "description": "Ampoule {name} ({address}).\n\nVous ne savez pas laquelle c'est ? Faites-la clignoter d'abord, puis ajoutez-la.",
+        "menu_options": {
+          "identify": "Faire clignoter",
+          "add": "Ajouter"
+        }
+      },
+      "identify_failed": {
+        "title": "{name}",
+        "description": "L'ampoule {name} ({address}) n'a pas répondu. Vérifiez qu'elle est alimentée et à portée, puis continuez."
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossible de se connecter à l'ampoule. Vérifiez qu'elle est alimentée et à portée."
+    },
+    "abort": {
+      "already_configured": "Cette ampoule est déjà ajoutée.",
+      "already_in_progress": "Cette ampoule est en cours d'ajout.",
+      "no_devices_found": "Aucune nouvelle ampoule Lepro à proximité."
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Add a Lepro bulb",
+        "description": "Choose the bulb to add. Bulbs already added are not listed.",
+        "data": {
+          "address": "Bulb"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "{name}",
+        "description": "Bulb {name} ({address}).\n\nNot sure which bulb this is? Blink it first, then add it.",
+        "menu_options": {
+          "identify": "Blink",
+          "add": "Add"
+        }
+      },
+      "identify_failed": {
+        "title": "{name}",
+        "description": "The bulb {name} ({address}) did not answer. Check that it is powered and within range, then continue."
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the bulb. Check that it is powered and within range."
+    },
+    "abort": {
+      "already_configured": "This bulb is already added.",
+      "already_in_progress": "This bulb is already being added.",
+      "no_devices_found": "No new Lepro bulb found nearby."
+    }
+  }
+}
