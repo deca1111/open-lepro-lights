@@ -60,8 +60,9 @@ keeps a connection open to each bulb.
 
 **From your browser (easiest):** open the [web installer](https://deca1111.github.io/open-lepro-lights/) in Chrome
 or Edge on a computer, plug in the board and press **Install**. When it is
-done, choose **Logs & console** then **Reset device** to read the setup
-network's password. You can also download the image from the
+done, choose **Logs & console**: the setup network's password shows up
+within 5 seconds (do not press *Reset device*, it cuts the console on these
+boards). You can also download the image from the
 [latest release](../../releases/latest) and flash it at offset 0 with any
 ESP32 flasher.
 
@@ -80,12 +81,14 @@ Optional, for development: copy `firmware/src/wifi_secrets.example.h` to
 ## First setup
 
 1. Power the board. With no Wi-Fi configured, it opens its own network
-   **`lepro-XXXX`**. The password is **printed in the serial monitor** at
-   every boot (it is random and different for each board).
+   **`lepro-XXXX`**. The password is **printed in the serial monitor**
+   every 5 seconds until a phone joins (it is random and different for each
+   board).
 2. Join that network with your phone. The setup page opens by itself
    (otherwise go to http://192.168.4.1).
-3. Enter your home Wi-Fi in **Settings → Wi-Fi**. The bridge restarts and
-   joins it.
+3. Enter your home Wi-Fi in **Settings → Wi-Fi**. The bridge tries it while
+   keeping its setup network open, and the page tells you if it worked (or
+   why not). Once connected, it saves the Wi-Fi, restarts and joins it.
 4. Back on your home Wi-Fi, open **http://lepro.local** (or the IP address
    shown in the serial monitor).
 5. Switch your bulbs on, close the Lepro app, open **Settings** and press
