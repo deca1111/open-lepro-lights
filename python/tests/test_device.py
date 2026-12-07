@@ -69,6 +69,7 @@ class FakeBulb:
         # Behaviour knobs.
         self.reply_handshake = True
         self.ack_status = 0
+        self.nack_sets: set[int] = set()  # indexes of 0x1100 frames to reject
         self.ack_delay = 0.0
         self.reply_ack = True
         self.fail_writes = False
@@ -102,7 +103,9 @@ class FakeBulb:
         plain = decrypt(self.key, IV_DATA, f.payload)
         self.received.append((f.seq, f.cmd, plain))
         if f.cmd == CMD_DP_SET and self.reply_ack:
-            status = self.ack_status.to_bytes(4, "big")
+            index = len(self.sent(CMD_DP_SET)) - 1
+            code = 3 if index in self.nack_sets else self.ack_status
+            status = code.to_bytes(4, "big")
             if self.ack_delay:
                 asyncio.get_running_loop().call_later(
                     self.ack_delay, self._notify, CMD_ACK, status
@@ -396,6 +399,7 @@ async def test_bulb_drop_reconnects(dev, connector):
 
 
 async def test_identify_restores_off(dev, connector):
+    connector.setup = lambda c: setattr(c, "reports", [b'{"d1":false}\x00'])
     await dev.identify()
     payloads = [p for _, _, p in connector.client.sent(CMD_DP_SET)]
     off, on = b'{"d1":0}\x00', b'{"d1":1}\x00'
@@ -403,9 +407,49 @@ async def test_identify_restores_off(dev, connector):
     assert dev.state.on is False
 
 
+async def test_identify_reads_unknown_state_first(dev, connector):
+    # Fresh device: the cached state is the default (off), the bulb is on.
+    await dev.identify()
+    fake = connector.client
+    assert [cmd for _, cmd, _ in fake.received][:2] == [CMD_SEARCH, CMD_DP_QUERY]
+    payloads = [p for _, _, p in fake.sent(CMD_DP_SET)]
+    off, on = b'{"d1":0}\x00', b'{"d1":1}\x00'
+    assert payloads == [off, on] * 3
+    assert payloads[-1] == on
+    assert dev.state.on is True
+
+
+async def test_identify_falls_back_to_cache_when_query_fails(dev, connector):
+    connector.setup = lambda c: setattr(c, "reports", [])
+    await dev.identify()
+    payloads = [p for _, _, p in connector.client.sent(CMD_DP_SET)]
+    off, on = b'{"d1":0}\x00', b'{"d1":1}\x00'
+    assert payloads == [off, on] * 3 + [off]
+    assert dev.state.on is False
+
+
+async def test_identify_restores_state_when_a_step_fails(dev, connector):
+    await dev.turn_on()  # set 0; known state: on
+    connector.client.nack_sets = {3}  # identify: 1 off, 2 on, 3 off (rejected)
+    with pytest.raises(LeproCommandError):
+        await dev.identify()
+    payloads = [p for _, _, p in connector.client.sent(CMD_DP_SET)]
+    assert payloads[-1] == b'{"d1":1}\x00'  # restored
+    assert dev.state.on is True
+
+
+async def test_identify_failed_restore_keeps_original_error(dev, connector):
+    await dev.turn_on()
+    connector.client.nack_sets = {3, 4}  # the step and the restore both fail
+    with pytest.raises(LeproCommandError, match='"d1":0'):
+        await dev.identify()
+    assert connector.client.sent(CMD_DP_SET)[-1][2] == b'{"d1":1}\x00'
+
+
 async def test_identify_restores_on(dev, connector):
     await dev.turn_on()
     await dev.identify()
+    assert connector.client.sent(CMD_DP_QUERY) == []  # state already known
     payloads = [p for _, _, p in connector.client.sent(CMD_DP_SET)]
     off, on = b'{"d1":0}\x00', b'{"d1":1}\x00'
     assert payloads == [on] + [off, on] * 3

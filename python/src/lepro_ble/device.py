@@ -28,6 +28,7 @@ from .exceptions import (
     BLEAK_EXCEPTIONS,
     LeproCommandError,
     LeproConnectionError,
+    LeproError,
 )
 from .models import LeproState, parse_report
 from .protocol import (
@@ -79,6 +80,9 @@ class LeproDevice:
         self._static_key = static_key(self._mac)
         self._session_key = b""
         self._state = LeproState()
+        # False until a report or an acknowledged set: until then `_state`
+        # holds defaults, not what the bulb is doing.
+        self._state_known = False
         self._firmware_version: str | None = None
         self._callbacks: list[Callable[[LeproState], None]] = []
 
@@ -129,12 +133,26 @@ class LeproDevice:
 
     async def identify(self) -> None:
         """Blink 3 times (off/on), then leave the bulb as it was."""
+        if not self._state_known:
+            # A fresh device only has the default state: read the real one.
+            try:
+                await self.update()
+            except LeproError as err:
+                _LOGGER.debug("%s: state unknown, assuming the cached one: %s", self.address, err)
         was_on = self._state.on
         steps = [False, True] * 3 + ([] if was_on else [False])
-        for i, on in enumerate(steps):
-            if i:
-                await asyncio.sleep(IDENTIFY_INTERVAL)
-            await self._set(power_json(on))
+        try:
+            for i, on in enumerate(steps):
+                if i:
+                    await asyncio.sleep(IDENTIFY_INTERVAL)
+                await self._set(power_json(on))
+        except Exception:
+            # Best effort: put the bulb back, but report the original error.
+            try:
+                await self._set(power_json(was_on))
+            except LeproError as err:
+                _LOGGER.debug("%s: could not restore after identify: %s", self.address, err)
+            raise
 
     def register_callback(self, cb: Callable[[LeproState], None]) -> Callable[[], None]:
         """Call `cb` on every state change. Returns a function that unregisters it."""
@@ -170,6 +188,7 @@ class LeproDevice:
                 )
             # Optimistic state: our own JSON reads like a report.
             self._state = parse_report(payload, self._state)
+            self._state_known = True
             self._fire_callbacks()
 
     @asynccontextmanager
@@ -324,6 +343,7 @@ class LeproDevice:
             # Raises on a malformed report: the caller logs it and moves on,
             # and an update() waiting for a report keeps waiting.
             self._state = parse_report(plain, self._state)
+            self._state_known = True
             self._fire_callbacks()
         if self._pending is not None:
             replies, fut = self._pending
