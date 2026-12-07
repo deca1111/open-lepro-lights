@@ -13,7 +13,13 @@
 // network.
 //
 // The password of the setup network is drawn at random once and printed on
-// the serial port: it is not written anywhere in the code.
+// the serial port, again every 5 s while nobody has joined the setup
+// network: a console opened after boot (the C3's USB port restarts with the
+// chip) still shows it. It is not written anywhere in the code.
+//
+// A Wi-Fi entered on the setup page is tried first, with the setup network
+// still open, and only saved once the bridge has joined it: a typo in the
+// password shows up on the page instead of locking the user out.
 
 #include <DNSServer.h>
 #include <ESPmDNS.h>
@@ -34,14 +40,27 @@ static constexpr uint32_t RETRY_MS = 30000;
 // Opened by hand while a Wi-Fi is saved: close it after 10 min if nobody
 // joined, and go back to the Wi-Fi.
 static constexpr uint32_t SETUP_IDLE_MS = 10 * 60 * 1000;
+static constexpr uint32_t SETUP_REPEAT_MS = 5000;       // reprint the password
+static constexpr uint32_t TEST_TIMEOUT_MS = 25000;      // trying a new Wi-Fi
+static constexpr uint32_t TEST_OK_RESTART_MS = 10000;   // the page shows the address
 
 static String staSsid, staPass;
 static String apSsid, apPass;
 static bool apMode = false;
 static bool wasConnected = false;
 static bool staProven = false;  // the saved Wi-Fi has worked before
-static uint32_t lastTry = 0, apSince = 0, restartAt = 0;
+static uint32_t lastTry = 0, apSince = 0, lastAnnounce = 0;
 static DNSServer dns;
+
+// Wi-Fi being tried from the setup page.
+enum class Test { Idle, Running, Ok, Failed };
+static Test test = Test::Idle;
+static String testSsid, testPass, testIp;
+static const char* testWhy = "";
+static uint32_t testSince = 0;
+// Written by the Wi-Fi event task.
+static volatile uint8_t lastReason = 0;
+static volatile uint8_t dropCount = 0;
 
 // Password of the setup network: 8 unambiguous characters (no 0/O or 1/l),
 // drawn once and then kept in memory.
@@ -119,6 +138,13 @@ static bool join() {
   return false;
 }
 
+static void announceSetup() {
+  Serial.printf("Setup network: \"%s\", password %s, page at http://%s\n",
+                apSsid.c_str(), apPass.c_str(),
+                WiFi.softAPIP().toString().c_str());
+  lastAnnounce = millis();
+}
+
 static void startAP() {
   apMode = true;
   apSince = millis();
@@ -129,13 +155,75 @@ static void startAP() {
   // Every DNS request points to us: the phone thinks it is a captive portal
   // and opens the page by itself.
   dns.start(53, "*", WiFi.softAPIP());
-  Serial.printf("Wi-Fi: setup network \"%s\" open, password %s, page at "
-                "http://%s\n",
-                apSsid.c_str(), apPass.c_str(),
-                WiFi.softAPIP().toString().c_str());
+  announceSetup();
+}
+
+static void saveWifi(const String& ssid, const String& pass) {
+  Preferences p;
+  p.begin("wifi", false);
+  p.putString("ssid", ssid);
+  p.putString("pass", pass);
+  p.end();
+  staSsid = ssid;
+  staPass = pass;
+}
+
+// Why an attempt failed, from the Wi-Fi driver's disconnect reason.
+static const char* failReason(uint8_t r) {
+  switch (r) {
+    case WIFI_REASON_NO_AP_FOUND:
+    case WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY:
+    case WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD:
+    case WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD:
+      return "not_found";
+    case WIFI_REASON_AUTH_EXPIRE:
+    case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_AUTH_FAIL:
+    case WIFI_REASON_HANDSHAKE_TIMEOUT:
+      return "password";
+    default:
+      return "";
+  }
+}
+
+// Follows the Wi-Fi being tried from the setup page.
+static void testLoop() {
+  if (test == Test::Running) {
+    if (WiFi.status() == WL_CONNECTED) {
+      testIp = WiFi.localIP().toString();
+      saveWifi(testSsid, testPass);
+      markProven(testSsid);
+      test = Test::Ok;
+      testSince = millis();
+      Serial.printf("Wi-Fi \"%s\" OK (%s): saved, restarting in %u s\n",
+                    testSsid.c_str(), testIp.c_str(),
+                    (unsigned)(TEST_OK_RESTART_MS / 1000));
+      return;
+    }
+    uint8_t reason = lastReason;  // before our own disconnect changes it
+    const char* why = failReason(reason);
+    // Two failures with a clear reason, or no success in time: give up.
+    if ((dropCount >= 2 && *why) || millis() - testSince > TEST_TIMEOUT_MS) {
+      testWhy = *why ? why : "timeout";
+      test = Test::Failed;
+      testPass = "";
+      WiFi.disconnect();
+      WiFi.mode(WIFI_AP);  // back to the setup network alone
+      Serial.printf("Wi-Fi \"%s\" failed: %s (reason %u)\n", testSsid.c_str(),
+                    testWhy, (unsigned)reason);
+    }
+  } else if (test == Test::Ok && millis() - testSince > TEST_OK_RESTART_MS) {
+    ESP.restart();  // and join the saved Wi-Fi
+  }
 }
 
 void begin() {
+  WiFi.onEvent(
+      [](arduino_event_id_t, arduino_event_info_t info) {
+        lastReason = info.wifi_sta_disconnected.reason;
+        dropCount = dropCount + 1;
+      },
+      ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   loadApCredentials();
   Preferences p;
   p.begin("wifi", true);
@@ -171,11 +259,14 @@ void begin() {
 }
 
 void loop() {
-  if (restartAt && (int32_t)(millis() - restartAt) > 0) ESP.restart();
-
   if (apMode) {
     dns.processNextRequest();
-    if (staProven && WiFi.softAPgetStationNum() == 0) {
+    testLoop();
+    bool alone = WiFi.softAPgetStationNum() == 0;
+    bool busy = test == Test::Running || test == Test::Ok;
+    if (alone && !busy && millis() - lastAnnounce > SETUP_REPEAT_MS)
+      announceSetup();
+    if (staProven && alone && test != Test::Ok) {
       if (millis() - apSince > SETUP_IDLE_MS) {
         Serial.println("Setup network unused: back to the Wi-Fi");
         ESP.restart();
@@ -221,15 +312,35 @@ String ip() {
   return (apMode ? WiFi.softAPIP() : WiFi.localIP()).toString();
 }
 
-bool saveWifi(const String& ssid, const String& pass) {
+bool tryWifi(const String& ssid, const String& pass) {
+  if (!apMode || test == Test::Running || test == Test::Ok) return false;
   if (!ssid.length() || ssid.length() > 32 || pass.length() > 64) return false;
-  Preferences p;
-  p.begin("wifi", false);
-  p.putString("ssid", ssid);
-  p.putString("pass", pass);
-  p.end();
-  restartAt = millis() + 1500;  // time to answer the page
+  testSsid = ssid;
+  testPass = pass;
+  testIp = "";
+  testWhy = "";
+  lastReason = 0;
+  dropCount = 0;
+  test = Test::Running;
+  testSince = millis();
+  Serial.printf("Wi-Fi: trying \"%s\", the setup network stays open\n",
+                ssid.c_str());
+  // Both at once. The setup network moves to the channel of the home Wi-Fi:
+  // phones may leave it for a few seconds.
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.setHostname(HOSTNAME);
+  WiFi.begin(ssid.c_str(), pass.c_str());
+  WiFi.setTxPower(WIFI_POWER_8_5dBm);
   return true;
+}
+
+void appendTestJson(String& js) {
+  static const char* NAMES[] = {"idle", "running", "ok", "failed"};
+  js += ",\"test\":\"";
+  js += NAMES[(int)test];
+  js += "\",\"tssid\":\"" + cleanName(testSsid) + "\",\"why\":\"";
+  js += testWhy;
+  js += "\",\"tip\":\"" + testIp + "\"";
 }
 
 void forgetWifi() {

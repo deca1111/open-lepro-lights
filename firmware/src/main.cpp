@@ -14,6 +14,14 @@ static constexpr int PIN_BTN = 9;  // BOOT button, LOW when pressed
 static constexpr uint32_t LONG_PRESS_MS = 600;
 static constexpr uint32_t SETUP_PRESS_MS = 5000;
 
+static SemaphoreHandle_t mutex;
+void lock::begin() { mutex = xSemaphoreCreateMutex(); }
+bool lock::take(uint32_t ms) {
+  return xSemaphoreTake(mutex, ms == portMAX_DELAY ? portMAX_DELAY
+                                                   : pdMS_TO_TICKS(ms)) == pdTRUE;
+}
+void lock::give() { xSemaphoreGive(mutex); }
+
 static void pollButton() {
   static bool wasDown = false, setupDone = false;
   static uint32_t downAt = 0;
@@ -45,6 +53,8 @@ static void updateLed() {
 }
 
 void setup() {
+  lock::begin();
+  lock::take();  // the web server starts below: it waits for loop()
   pinMode(PIN_LED, OUTPUT);
   digitalWrite(PIN_LED, HIGH);
   pinMode(PIN_BTN, INPUT_PULLUP);
@@ -61,14 +71,17 @@ void setup() {
   bridge::begin();
   web::begin();
   Serial.println("Ready. Type help for the commands.");
+  lock::give();
 }
 
 void loop() {
+  lock::take();
   net::loop();
-  web::loop();
   console::loop();
   bridge::loop();
   pollButton();
   updateLed();
-  delay(2);
+  web::loop();  // last: publishes the state after this round
+  lock::give();
+  delay(2);  // lets waiting web requests run
 }

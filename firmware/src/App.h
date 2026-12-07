@@ -56,6 +56,16 @@ const char* linkName(const Slot& s);  // "offline" | "connecting" | "ready"
 
 }  // namespace bridge
 
+// -------------------------------------------------------------------- lock
+// The web server answers in its own task. The main loop holds this lock
+// while it runs; a web request takes it before touching the bulbs or the
+// network, so the two never run at the same time.
+namespace lock {
+void begin();
+bool take(uint32_t ms = portMAX_DELAY);
+void give();
+}  // namespace lock
+
 // ----------------------------------------------------------------- network
 namespace net {
 void begin();
@@ -67,7 +77,10 @@ String ip();
 const char* hostname();  // "lepro": http://lepro.local
 String setupPassword();  // password of the setup network
 void startSetup();       // open the setup network
-bool saveWifi(const String& ssid, const String& pass);  // then restarts
+// Tries a Wi-Fi from the setup network, which stays open meanwhile. Saved
+// (then restart) only once the bridge has joined it.
+bool tryWifi(const String& ssid, const String& pass);
+void appendTestJson(String& js);  // ,"test":...,"tssid":...,"why":...,"tip":...
 void forgetWifi();
 }  // namespace net
 
