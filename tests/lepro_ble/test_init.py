@@ -172,8 +172,27 @@ async def test_availability_change_notifies_listeners(
     assert listener.call_count == 1
     assert coordinator.available is False
 
+    # Coming back also triggers a refresh, which notifies the listeners too.
     coordinator.async_set_available(True)
-    assert listener.call_count == 2
+    await hass.async_block_till_done()
+    assert listener.call_count >= 2
     assert coordinator.available is True
 
     unsubscribe()
+
+
+async def test_refresh_when_available_again(
+    hass: HomeAssistant, entry: MockConfigEntry, mock_device: MagicMock
+) -> None:
+    """The state catches up when the bulb comes back (e.g. a power cut)."""
+    await _setup(hass, entry)
+    coordinator = entry.runtime_data.coordinator
+    polls = mock_device.update.await_count
+
+    coordinator.async_set_available(False)
+    await hass.async_block_till_done()
+    assert mock_device.update.await_count == polls
+
+    coordinator.async_set_available(True)
+    await hass.async_block_till_done()
+    assert mock_device.update.await_count == polls + 1

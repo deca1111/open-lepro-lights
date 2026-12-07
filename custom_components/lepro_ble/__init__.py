@@ -12,7 +12,7 @@ from homeassistant.exceptions import ConfigEntryNotReady
 
 from .coordinator import LeproConfigEntry, LeproCoordinator, LeproData
 
-PLATFORMS: list[Platform] = []
+PLATFORMS: list[Platform] = [Platform.LIGHT]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LeproConfigEntry) -> bool:
@@ -50,6 +50,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LeproConfigEntry) -> boo
     entry.async_on_unload(
         bluetooth.async_track_unavailable(hass, _async_unavailable, address, True)
     )
+
+    # Commands and reports update the coordinator: the entity reads only that.
+    entry.async_on_unload(device.register_callback(coordinator.async_set_updated_data))
 
     await coordinator.async_config_entry_first_refresh()
 

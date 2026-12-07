@@ -62,6 +62,9 @@ class LeproCoordinator(DataUpdateCoordinator[LeproState]):
         if available == self._available:
             return
         self._available = available
+        if available:
+            # The bulb may have been power cycled: catch up on its state.
+            self.hass.async_create_task(self.async_request_refresh())
         _LOGGER.debug(
             "%s: %s", self.device.address, "available" if available else "unavailable"
         )
