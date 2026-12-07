@@ -213,6 +213,8 @@ async def test_user_lists_only_unconfigured(
     assert result["step_id"] == "user"
     options = result["data_schema"].schema[CONF_ADDRESS].container
     assert sorted(options) == sorted([OTHER_ADDRESS, fourth])
+    # Same name as the entry title it will get.
+    assert options[OTHER_ADDRESS] == f"Lepro BB:CC ({OTHER_ADDRESS})"
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_ADDRESS: OTHER_ADDRESS}

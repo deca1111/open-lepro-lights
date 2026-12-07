@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 from bleak.exc import BleakError
@@ -10,7 +11,11 @@ from lepro_ble import LeproConnectionError, LeproState
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.lepro_ble.const import DOMAIN
+from custom_components.lepro_ble.const import (
+    DOMAIN,
+    UNKNOWN_STATE_UPDATE_INTERVAL,
+    UPDATE_INTERVAL,
+)
 from custom_components.lepro_ble.coordinator import LeproData
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, EVENT_HOMEASSISTANT_STOP
@@ -32,7 +37,9 @@ def mock_device() -> Generator[MagicMock]:
         device = device_class.return_value
         device.address = ADDRESS
         device.state = LeproState()
+        device.state_known = True
         device.firmware_version = "1.2.3"
+        device.device_info_raw = None
         device.update.return_value = STATE
         yield device
 
@@ -126,15 +133,35 @@ async def test_poll_failure_keeps_last_state_and_available(
 async def test_first_poll_failure_still_loads(
     hass: HomeAssistant, entry: MockConfigEntry, mock_device: MagicMock
 ) -> None:
-    """A bulb that advertises but refuses the first poll still loads."""
-    mock_device.state = STATE
+    """A bulb that advertises but refuses the first poll still loads, with
+    an unknown state that is polled again soon, not in 5 minutes."""
+    mock_device.state_known = False
     mock_device.update.side_effect = LeproConnectionError("busy")
 
     await _setup(hass, entry)
 
     coordinator = entry.runtime_data.coordinator
-    assert coordinator.data == STATE
+    assert coordinator.data == LeproState()  # defaults: shown as unknown
     assert coordinator.available is True
+    assert coordinator.update_interval == UNKNOWN_STATE_UPDATE_INTERVAL
+    assert UNKNOWN_STATE_UPDATE_INTERVAL <= timedelta(seconds=60)
+
+    def answer() -> LeproState:
+        mock_device.state_known = True
+        return STATE
+
+    mock_device.update.side_effect = answer
+    await coordinator.async_refresh()
+
+    assert coordinator.data == STATE
+    assert coordinator.update_interval == UPDATE_INTERVAL
+
+
+async def test_known_state_polls_every_five_minutes(
+    hass: HomeAssistant, entry: MockConfigEntry, mock_device: MagicMock
+) -> None:
+    await _setup(hass, entry)
+    assert entry.runtime_data.coordinator.update_interval == UPDATE_INTERVAL
 
 
 async def test_unavailable_when_advertisements_stop(
@@ -196,3 +223,26 @@ async def test_refresh_when_available_again(
     coordinator.async_set_available(True)
     await hass.async_block_till_done()
     assert mock_device.update.await_count == polls + 1
+
+
+async def test_refresh_task_belongs_to_the_entry(
+    hass: HomeAssistant, entry: MockConfigEntry, mock_device: MagicMock
+) -> None:
+    """The catch-up refresh is tied to the entry, so unloading cancels it."""
+    await _setup(hass, entry)
+    coordinator = entry.runtime_data.coordinator
+    coordinator.async_set_available(False)
+
+    with (
+        patch.object(
+            entry,
+            "async_create_background_task",
+            wraps=entry.async_create_background_task,
+        ) as create_task,
+        patch.object(hass, "async_create_task", wraps=hass.async_create_task) as hass_task,
+    ):
+        coordinator.async_set_available(True)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    create_task.assert_called_once()
+    assert hass_task.call_count == 0

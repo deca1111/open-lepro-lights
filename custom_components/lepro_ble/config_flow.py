@@ -21,6 +21,11 @@ from .const import DOMAIN, LOCAL_NAME
 _LOGGER = logging.getLogger(__name__)
 
 
+def bulb_title(address: str) -> str:
+    """Name of a bulb, e.g. "Lepro 6D:16": the end of its address."""
+    return f"Lepro {address.upper()[-5:]}"
+
+
 class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
     """Add a Lepro bulb."""
 
@@ -75,7 +80,7 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
                 {
                     vol.Required(CONF_ADDRESS): vol.In(
                         {
-                            address: f"{LOCAL_NAME} {address[-5:]} ({address})"
+                            address: f"{bulb_title(address)} ({address})"
                             for address in self._discovered_devices
                         }
                     )
@@ -89,7 +94,7 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
         """Blink the bulb to recognise it, or add it."""
         assert self._discovery_info is not None
         address = self._discovery_info.address.upper()
-        placeholders = {"name": f"Lepro {address[-5:]}", "address": address}
+        placeholders = {"name": bulb_title(address), "address": address}
         self.context["title_placeholders"] = placeholders
         return self.async_show_menu(
             step_id="bluetooth_confirm",
@@ -132,7 +137,7 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="identify_failed",
             errors={"base": "cannot_connect"},
             description_placeholders={
-                "name": f"Lepro {address[-5:]}",
+                "name": bulb_title(address),
                 "address": address,
             },
         )
@@ -146,5 +151,5 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(address, raise_on_progress=False)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(
-            title=f"Lepro {address[-5:]}", data={CONF_ADDRESS: address}
+            title=bulb_title(address), data={CONF_ADDRESS: address}
         )

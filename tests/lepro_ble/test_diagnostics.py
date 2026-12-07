@@ -36,7 +36,9 @@ def mock_device() -> Generator[MagicMock]:
         device = device_class.return_value
         device.address = ADDRESS
         device.state = LeproState()
+        device.state_known = True
         device.firmware_version = "1.2.3"
+        device.device_info_raw = bytes(77) + b"\x02\x00\x17"
         device.update.return_value = STATE
         yield device
 
@@ -66,6 +68,7 @@ async def test_diagnostics(
     assert diagnostics == {
         "address": ADDRESS,
         "firmware_version": "1.2.3",
+        "device_info": "00" * 77 + "020017",
         "available": True,
         "state": asdict(STATE),
         "advertisement": {
@@ -78,3 +81,14 @@ async def test_diagnostics(
             },
         },
     }
+
+
+async def test_diagnostics_before_any_connection(
+    hass: HomeAssistant, hass_client: ClientSessionGenerator, mock_device: MagicMock
+) -> None:
+    mock_device.device_info_raw = None
+    entry = await _setup_entry(hass)
+
+    diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+
+    assert diagnostics["device_info"] is None

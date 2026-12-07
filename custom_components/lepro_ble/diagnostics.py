@@ -14,7 +14,7 @@ from .coordinator import LeproConfigEntry
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: LeproConfigEntry
 ) -> dict[str, Any]:
-    """Return the bulb's firmware, state and last advertisement.
+    """Return the bulb's firmware, device information, state and last advertisement.
 
     Nothing is redacted: the address is public over the air.
     """
@@ -24,6 +24,10 @@ async def async_get_config_entry_diagnostics(
     return {
         "address": device.address,
         "firmware_version": device.firmware_version,
+        # Raw 0x1001 device information: tells other Lepro models apart.
+        "device_info": None
+        if device.device_info_raw is None
+        else device.device_info_raw.hex(),
         "available": coordinator.available,
         "state": asdict(coordinator.data),
         "advertisement": None

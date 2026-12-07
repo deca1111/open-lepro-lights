@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Awaitable
 from typing import Any
 
-from lepro_ble import BLEAK_EXCEPTIONS, LeproError
+from lepro_ble import BLEAK_EXCEPTIONS, LeproCommandError, LeproError
 
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
@@ -95,7 +95,15 @@ class LeproLight(CoordinatorEntity[LeproCoordinator], LightEntity):
         return self.coordinator.available
 
     @property
-    def is_on(self) -> bool:
+    def _state_known(self) -> bool:
+        """False until the bulb's state has been read (or fully set)."""
+        return self._device.state_known
+
+    @property
+    def is_on(self) -> bool | None:
+        # Unknown, not "off": the bulb may well be on (toggle then turns on).
+        if not self._state_known:
+            return None
         return self.coordinator.data.on
 
     @property
@@ -103,16 +111,22 @@ class LeproLight(CoordinatorEntity[LeproCoordinator], LightEntity):
         return ColorMode.HS if self.coordinator.data.colour else ColorMode.COLOR_TEMP
 
     @property
-    def brightness(self) -> int:
+    def brightness(self) -> int | None:
+        if not self._state_known:
+            return None
         data = self.coordinator.data
         return dev_to_ha_brightness(data.val if data.colour else data.bright)
 
     @property
-    def color_temp_kelvin(self) -> int:
+    def color_temp_kelvin(self) -> int | None:
+        if not self._state_known:
+            return None
         return dev_to_kelvin(self.coordinator.data.temp)
 
     @property
-    def hs_color(self) -> tuple[float, float]:
+    def hs_color(self) -> tuple[float, float] | None:
+        if not self._state_known:
+            return None
         data = self.coordinator.data
         return (data.hue, data.sat / 10)
 
@@ -143,9 +157,13 @@ class LeproLight(CoordinatorEntity[LeproCoordinator], LightEntity):
         await self._send(self._device.turn_off())
 
     async def _send(self, command: Awaitable[None]) -> None:
-        """Run a command; a refusal is transient, not an unavailable bulb."""
+        """Run a command; a failure is transient, not an unavailable bulb."""
         try:
             await command
+        except LeproCommandError as err:
+            raise HomeAssistantError(
+                f"The Lepro bulb {self._device.address} refused the command ({err})"
+            ) from err
         except (LeproError, *BLEAK_EXCEPTIONS) as err:
             raise HomeAssistantError(
                 f"Could not reach the Lepro bulb {self._device.address}: it may be "

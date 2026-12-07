@@ -7,7 +7,7 @@ from dataclasses import replace
 from unittest.mock import MagicMock, patch
 
 from bleak.exc import BleakError
-from lepro_ble import LeproConnectionError, LeproState
+from lepro_ble import LeproCommandError, LeproConnectionError, LeproState
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -37,6 +37,7 @@ from homeassistant.const import (
     STATE_OFF,
     STATE_ON,
     STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -81,17 +82,22 @@ def mock_device(initial_state: LeproState) -> Generator[MagicMock]:
             apply(on=False)
 
         async def set_white(bright: int, temp: int) -> None:
+            device.state_known = True
             apply(on=True, colour=False, bright=bright, temp=temp)
 
         async def set_colour(hue: int, sat: int, val: int) -> None:
+            device.state_known = True
             apply(on=True, colour=True, hue=hue, sat=sat, val=val)
 
         async def update() -> LeproState:
+            device.state_known = True
             return device.state
 
         device.address = ADDRESS
         device.state = initial_state
+        device.state_known = True
         device.firmware_version = "1.2.3"
+        device.device_info_raw = None
         device.register_callback.side_effect = register
         device.turn_on.side_effect = turn_on
         device.turn_off.side_effect = turn_off
@@ -101,11 +107,7 @@ def mock_device(initial_state: LeproState) -> Generator[MagicMock]:
         yield device
 
 
-@pytest.fixture
-async def entry(
-    hass: HomeAssistant, mock_device: MagicMock
-) -> MockConfigEntry:
-    """A loaded config entry."""
+async def _setup_entry(hass: HomeAssistant) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN, unique_id=ADDRESS, data={CONF_ADDRESS: ADDRESS}, title="LP"
     )
@@ -116,6 +118,14 @@ async def entry(
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
     return entry
+
+
+@pytest.fixture
+async def entry(
+    hass: HomeAssistant, mock_device: MagicMock
+) -> MockConfigEntry:
+    """A loaded config entry."""
+    return await _setup_entry(hass)
 
 
 async def _call(hass: HomeAssistant, service: str, **data: object) -> None:
@@ -325,3 +335,78 @@ async def test_unavailable_follows_advertisements(
     assert hass.states.get(ENTITY_ID).state == STATE_ON
     # The state catches up after the bulb comes back (e.g. a power cut).
     assert mock_device.update.await_count == polls + 1
+
+
+async def test_refused_command_has_its_own_message(
+    hass: HomeAssistant, entry: MockConfigEntry, mock_device: MagicMock
+) -> None:
+    """The bulb answered and refused: not "busy or out of range"."""
+    mock_device.set_white.side_effect = LeproCommandError("rejected (status 3)")
+
+    with pytest.raises(HomeAssistantError, match="refused") as exc:
+        await _call(hass, SERVICE_TURN_ON, **{ATTR_COLOR_TEMP_KELVIN: 4600})
+
+    assert "busy" not in str(exc.value)
+    assert "out of range" not in str(exc.value)
+
+
+async def test_failed_first_poll_shows_unknown_not_off(
+    hass: HomeAssistant, mock_device: MagicMock
+) -> None:
+    """The bulb may well be on: say unknown, not off, until it is read."""
+    mock_device.state = LeproState()  # defaults: on=False
+    mock_device.state_known = False
+    mock_device.update.side_effect = LeproConnectionError("busy")
+
+    entry = await _setup_entry(hass)
+
+    state = hass.states.get(ENTITY_ID)
+    assert state.state == STATE_UNKNOWN
+    assert state.attributes.get(ATTR_BRIGHTNESS) is None
+    assert state.attributes.get(ATTR_COLOR_TEMP_KELVIN) is None
+    assert state.attributes.get(ATTR_HS_COLOR) is None
+
+    # Once read, the real state shows.
+    async def update() -> LeproState:
+        mock_device.state_known = True
+        mock_device.state = LeproState(on=True, bright=600, temp=200)
+        return mock_device.state
+
+    mock_device.update.side_effect = update
+    await entry.runtime_data.coordinator.async_refresh()
+    assert hass.states.get(ENTITY_ID).state == STATE_ON
+
+
+async def test_toggle_unknown_state_turns_on(
+    hass: HomeAssistant, mock_device: MagicMock
+) -> None:
+    mock_device.state = LeproState()
+    mock_device.state_known = False
+    mock_device.update.side_effect = LeproConnectionError("busy")
+    await _setup_entry(hass)
+
+    await _call(hass, "toggle")
+
+    mock_device.turn_on.assert_awaited_once_with()
+    mock_device.turn_off.assert_not_awaited()
+
+
+async def test_firmware_version_learned_later(
+    hass: HomeAssistant, mock_device: MagicMock
+) -> None:
+    """The first connection failed: sw_version is filled in when known."""
+    mock_device.firmware_version = None
+    entry = await _setup_entry(hass)
+    registry = dr.async_get(hass)
+    device = registry.async_get_device(
+        connections={(dr.CONNECTION_BLUETOOTH, ADDRESS)}
+    )
+    assert device is not None
+    assert device.sw_version is None
+
+    mock_device.firmware_version = "2.0.23"
+    await _call(hass, SERVICE_TURN_ON)
+
+    device = registry.async_get(device.id)
+    assert device.sw_version == "2.0.23"
+    assert entry.state is ConfigEntryState.LOADED
