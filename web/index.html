@@ -114,7 +114,8 @@ const H = (tag, attrs = {}, ...kids) => {
   for (const k of kids) e.append(k);
   return e;
 };
-const post = (path, data) => fetch(path, {method: 'POST', body: new URLSearchParams(data)})
+// L'en-tête X-Lepro prouve au pont que la demande vient de sa propre page.
+const post = (path, data) => fetch(path, {method: 'POST', headers: {'X-Lepro': '1'}, body: new URLSearchParams(data)})
   .then(r => r.ok ? r.json() : Promise.reject(r.status));
 
 let S = {bulbs: [], found: [], net: {}};

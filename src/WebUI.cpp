@@ -8,6 +8,15 @@
 //   POST /api/rename     mac name       POST /api/identify mac
 //   POST /api/scan       lancer une recherche de 20 s
 //   POST /api/wifi       ssid pass      (réseau de configuration seulement)
+//
+// Protections de l'API (la page n'a pas de mot de passe : tout appareil du
+// Wi-Fi peut piloter les lampes, comme pour la plupart des objets connectés) :
+//   - les POST exigent l'en-tête « X-Lepro: 1 ». Un autre site ouvert dans le
+//     navigateur ne peut pas l'ajouter sans l'accord du pont (requête CORS
+//     préalable, que le pont ne donne jamais) : il ne peut donc rien commander ;
+//   - l'en-tête Host doit être l'adresse IP du pont ou son nom local. Ça bloque
+//     un site qui ferait pointer son propre nom de domaine vers le pont
+//     (« DNS rebinding ») pour contourner la règle précédente.
 
 #include <WebServer.h>
 
@@ -19,6 +28,40 @@ extern const char INDEX_HTML[] asm("_binary_web_index_html_start");
 namespace web {
 
 static WebServer server(80);
+
+// Noms sous lesquels le pont peut être joint : « lepro », « lepro.local »,
+// ou le nom que lui donne la box (lepro.lan, lepro.home...). Ces suffixes ne
+// peuvent pas être achetés sur Internet, contrairement à un vrai domaine.
+static bool localHost(String host) {
+  int colon = host.indexOf(':');
+  if (colon >= 0) host.remove(colon);
+  host.toLowerCase();
+  if (host.endsWith(".")) host.remove(host.length() - 1);
+  if (host == net::ip()) return true;
+  String name = net::hostname();
+  if (host == name) return true;
+  static const char* SUFFIXES[] = {".local", ".lan", ".home", ".home.arpa",
+                                   ".localdomain", ".internal"};
+  for (const char* s : SUFFIXES)
+    if (host == name + s) return true;
+  return false;
+}
+
+static bool trusted(bool write) {
+  if (localHost(server.hostHeader()) &&
+      (!write || server.header("X-Lepro") == "1"))
+    return true;
+  server.send(403, "application/json", "{\"ok\":false}");
+  return false;
+}
+
+// Enregistre une route de l'API, avec les vérifications ci-dessus.
+static void api(const char* path, HTTPMethod method,
+                std::function<void()> handler) {
+  server.on(path, method, [method, handler] {
+    if (trusted(method != HTTP_GET)) handler();
+  });
+}
 
 static void reply(bool ok) {
   if (ok) server.send(200, "application/json", "{\"ok\":true}");
@@ -83,32 +126,34 @@ static void handleSet() {
 }
 
 void begin() {
+  static const char* HEADERS[] = {"X-Lepro"};
+  server.collectHeaders(HEADERS, 1);
   server.on("/", HTTP_GET, [] {
     server.sendHeader("Cache-Control", "no-cache");
     server.send(200, "text/html; charset=utf-8", INDEX_HTML);
   });
-  server.on("/api/state", HTTP_GET, sendState);
-  server.on("/api/set", HTTP_POST, handleSet);
-  server.on("/api/add", HTTP_POST, [] {
+  api("/api/state", HTTP_GET, sendState);
+  api("/api/set", HTTP_POST, handleSet);
+  api("/api/add", HTTP_POST, [] {
     reply(bridge::add(server.arg("mac"), server.arg("name")));
   });
-  server.on("/api/remove", HTTP_POST,
-            [] { reply(bridge::remove(server.arg("mac"))); });
-  server.on("/api/rename", HTTP_POST, [] {
+  api("/api/remove", HTTP_POST,
+      [] { reply(bridge::remove(server.arg("mac"))); });
+  api("/api/rename", HTTP_POST, [] {
     reply(bridge::rename(server.arg("mac"), server.arg("name")));
   });
-  server.on("/api/identify", HTTP_POST, [] {
+  api("/api/identify", HTTP_POST, [] {
     int i = bridge::find(server.arg("mac"));
     bridge::identify(i);
     reply(i >= 0);
   });
-  server.on("/api/scan", HTTP_POST, [] {
+  api("/api/scan", HTTP_POST, [] {
     bridge::startDiscovery();
     reply(true);
   });
   // Changer de Wi-Fi n'est possible que depuis le réseau de configuration,
   // ouvert en restant appuyé 5 s sur BOOT : il faut avoir le pont en main.
-  server.on("/api/wifi", HTTP_POST, [] {
+  api("/api/wifi", HTTP_POST, [] {
     if (!net::isAP()) return reply(false);
     reply(net::saveWifi(server.arg("ssid"), server.arg("pass")));
   });
