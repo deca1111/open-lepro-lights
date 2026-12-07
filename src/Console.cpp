@@ -17,13 +17,15 @@ static void help() {
       "  [n] j <json>           JSON brut, ex. j {\"d1\":1}\n"
       "  [n] q                  relire l'état de l'ampoule\n"
       "  v                      afficher / masquer les trames échangées\n"
+      "  wifi                   état du Wi-Fi et mot de passe de configuration\n"
+      "  wifi setup             ouvrir le réseau de configuration\n"
       "  wifi forget            oublier le Wi-Fi enregistré\n"
       "  reboot                 redémarrer");
 }
 
 static void list() {
   Serial.printf("Pont v%s, %s « %s » %s\n", APP_VERSION,
-                net::isAP() ? "réseau créé" : "Wi-Fi", net::ssid().c_str(),
+                net::isAP() ? "réseau de configuration" : "Wi-Fi", net::ssid().c_str(),
                 net::ip().c_str());
   for (int i = 0; i < bridge::count(); i++) {
     const bridge::Slot& s = bridge::at(i);
@@ -90,6 +92,19 @@ static void run(String line) {
   if (cmd == "v") {
     LeproBulb::verbose = !LeproBulb::verbose;
     Serial.printf("Trames %s\n", LeproBulb::verbose ? "affichées" : "masquées");
+    return;
+  }
+  if (cmd == "wifi" && !args.length()) {
+    Serial.printf("%s « %s » %s\nRéseau de configuration : mot de passe %s\n",
+                  net::isAP()        ? "Réseau de configuration"
+                  : net::connected() ? "Connecté à"
+                                     : "En attente de",
+                  net::ssid().c_str(), net::ip().c_str(),
+                  net::setupPassword().c_str());
+    return;
+  }
+  if (cmd == "wifi" && args == "setup") {
+    net::startSetup();
     return;
   }
   if (cmd == "wifi" && args == "forget") {

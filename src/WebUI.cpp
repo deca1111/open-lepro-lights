@@ -7,7 +7,7 @@
 //   POST /api/add        mac [name]     POST /api/remove   mac
 //   POST /api/rename     mac name       POST /api/identify mac
 //   POST /api/scan       lancer une recherche de 20 s
-//   POST /api/wifi       ssid pass      (enregistre puis redémarre)
+//   POST /api/wifi       ssid pass      (réseau de configuration seulement)
 
 #include <WebServer.h>
 
@@ -106,7 +106,10 @@ void begin() {
     bridge::startDiscovery();
     reply(true);
   });
+  // Changer de Wi-Fi n'est possible que depuis le réseau de configuration,
+  // ouvert en restant appuyé 5 s sur BOOT : il faut avoir le pont en main.
   server.on("/api/wifi", HTTP_POST, [] {
+    if (!net::isAP()) return reply(false);
     reply(net::saveWifi(server.arg("ssid"), server.arg("pass")));
   });
   // Portail captif : toute autre adresse renvoie vers la page.

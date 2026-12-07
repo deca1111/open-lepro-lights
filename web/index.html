@@ -66,6 +66,7 @@ form{display:flex;gap:8px;flex-wrap:wrap;padding:12px}
 small{color:var(--mut)}
 footer{margin:26px 4px 0;font-size:13px;color:var(--mut);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 details summary{cursor:pointer;list-style:none}
+[hidden]{display:none!important}
 details summary::-webkit-details-marker{display:none}
 </style>
 </head>
@@ -267,7 +268,9 @@ function renderSetup() {
   $('#netTxt').innerHTML = '';
   $('#netTxt').append(S.net.ap
     ? H('span', {}, `Le pont a créé son propre réseau « ${S.net.ssid} ». Indique ton Wi-Fi pour le rejoindre :`)
-    : H('span', {}, `Connecté à « ${S.net.ssid} » · ${S.net.ip} · `, H('a', {href: 'http://lepro.local', style: 'color:var(--acc)'}, 'lepro.local')));
+    : H('span', {}, `Connecté à « ${S.net.ssid} » · ${S.net.ip} · `, H('a', {href: 'http://lepro.local', style: 'color:var(--acc)'}, 'lepro.local'),
+        H('br'), H('small', {}, 'Pour changer de Wi-Fi : reste appuyé 5 s sur le bouton BOOT du pont, puis connecte-toi à son réseau de configuration.')));
+  $('#wifiForm').hidden = !S.net.ap;
 }
 
 // ---------- synchronisation

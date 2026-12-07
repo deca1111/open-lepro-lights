@@ -3,21 +3,31 @@
 //
 //   Bouton BOOT, appui court : tout allumer / tout éteindre
 //   Bouton BOOT, appui long  : couleur suivante sur toutes les ampoules
-//   LED bleue : fixe = toutes les ampoules connectées, clignote = recherche
+//   Bouton BOOT, 5 secondes  : ouvrir le réseau de configuration Wi-Fi
+//   LED bleue : fixe = toutes les ampoules connectées, clignote = recherche,
+//               clignote vite = réseau de configuration ouvert
 
 #include "App.h"
 
 static constexpr int PIN_LED = 8;  // LED de la carte, allumée à l'état BAS
 static constexpr int PIN_BTN = 9;  // bouton BOOT, BAS quand on appuie
 static constexpr uint32_t LONG_PRESS_MS = 600;
+static constexpr uint32_t SETUP_PRESS_MS = 5000;
 
 static void pollButton() {
-  static bool wasDown = false;
+  static bool wasDown = false, setupDone = false;
   static uint32_t downAt = 0;
   bool down = digitalRead(PIN_BTN) == LOW;
   uint32_t now = millis();
-  if (down && !wasDown) downAt = now;
-  if (!down && wasDown && now - downAt > 30) {  // 30 ms d'anti-rebond
+  if (down && !wasDown) {
+    downAt = now;
+    setupDone = false;
+  }
+  if (down && !setupDone && now - downAt >= SETUP_PRESS_MS) {
+    setupDone = true;  // pas d'autre action au relâchement
+    net::startSetup();
+  }
+  if (!down && wasDown && !setupDone && now - downAt > 30) {  // anti-rebond
     if (now - downAt >= LONG_PRESS_MS) bridge::nextColourAll();
     else bridge::toggleAll();
   }
@@ -29,7 +39,8 @@ static void updateLed() {
   for (int i = 0; i < bridge::count(); i++)
     if (bridge::at(i).bulb->ready()) ready++;
   bool allReady = bridge::count() > 0 && ready == bridge::count();
-  bool on = allReady || (millis() / 500) % 2;
+  bool on = net::isAP() ? (millis() / 100) % 2
+                        : allReady || (millis() / 500) % 2;
   digitalWrite(PIN_LED, on ? LOW : HIGH);
 }
 

@@ -60,9 +60,13 @@ const char* linkName(const Slot& s);  // "offline" | "connecting" | "ready"
 namespace net {
 void begin();
 void loop();
-bool isAP();          // true : le C3 a créé son propre réseau
-String ssid();        // réseau rejoint (ou créé)
+bool isAP();             // true : réseau de configuration ouvert
+bool connected();        // true : connecté au Wi-Fi de la maison
+String ssid();           // réseau rejoint (ou créé)
 String ip();
+const char* hostname();  // « lepro » : http://lepro.local
+String setupPassword();  // mot de passe du réseau de configuration
+void startSetup();       // ouvrir le réseau de configuration
 bool saveWifi(const String& ssid, const String& pass);  // puis redémarre
 void forgetWifi();
 }  // namespace net
