@@ -1,5 +1,6 @@
-#include "lepro_proto.h"
+#include "LeproProtocol.h"
 
+#include <stdio.h>
 #include <string.h>
 
 // mbedtls 4 a rendu son API AES privée : on passe par le pilote AES matériel
@@ -102,6 +103,44 @@ size_t buildFrame(uint16_t seq, uint16_t cmd, const uint8_t* payload,
   out[0] = crc >> 8;
   out[1] = crc;
   return HEADER_LEN + len;
+}
+
+void handshakePlain(uint16_t mtu, uint32_t r, uint32_t epoch,
+                    uint8_t out[16]) {
+  putU32BE(out + 0, 0x5A5AA5A5);
+  putU32BE(out + 4, mtu - 3);  // charge utile max d'une écriture
+  putU32BE(out + 8, r);        // aléa qui entre dans la clé de session
+  putU32BE(out + 12, epoch);   // heure Unix (l'ampoule n'a pas d'horloge)
+}
+
+bool parseMac(const char* text, uint8_t out[6]) {
+  unsigned v[6];
+  if (sscanf(text, "%x:%x:%x:%x:%x:%x", &v[0], &v[1], &v[2], &v[3], &v[4],
+             &v[5]) != 6)
+    return false;
+  for (int i = 0; i < 6; i++) {
+    if (v[i] > 0xFF) return false;
+    out[i] = v[i];
+  }
+  return true;
+}
+
+bool selfTest() {
+  // Trame réelle capturée entre l'app iPhone et une ampoule :
+  // {"d1":0}, R = 0x6B8B4567, seq 0x30, MAC fc:e8:c0:11:6d:16.
+  static const uint8_t mac[6] = {0xfc, 0xe8, 0xc0, 0x11, 0x6d, 0x16};
+  static const uint8_t expected[] = {
+      0x2b, 0xdb, 0x5a, 0x50, 0x00, 0x30, 0x11, 0x00, 0x00, 0x10, 0x17, 0xc9, 0xc3,
+      0x7c, 0xe6, 0x0b, 0x78, 0xbf, 0x31, 0x76, 0xc9, 0x50, 0x18, 0xf8, 0xb2, 0x99};
+  const char* json = "{\"d1\":0}";
+  const size_t n = strlen(json) + 1;
+  uint8_t key[16], enc[32], frame[64], back[32];
+  sessionKey(mac, 0x6B8B4567, key);
+  size_t encLen = encrypt(key, IV_DATA, (const uint8_t*)json, n, enc);
+  size_t fl = buildFrame(0x30, CMD_DP_SET, enc, encLen, frame);
+  if (fl != sizeof(expected) || memcmp(frame, expected, fl) != 0) return false;
+  int m = decrypt(key, IV_DATA, enc, encLen, back);
+  return m == (int)n && memcmp(back, json, n) == 0;
 }
 
 int parseFrame(const uint8_t* buf, size_t len, Frame& f) {

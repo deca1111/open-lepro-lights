@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121216">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Lumières</title>
+<style>
+:root{--bg:#121216;--card:#1b1b21;--line:#2a2a33;--txt:#ececf1;--mut:#8d8d9a;--acc:#ffd166;--bad:#ff6b6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;
+ padding:max(14px,env(safe-area-inset-top)) 14px max(28px,env(safe-area-inset-bottom))}
+main{max-width:1000px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 4px 16px}
+h1{font-size:24px;margin:0;letter-spacing:-.01em}
+h2{font-size:15px;color:var(--mut);font-weight:600;margin:22px 4px 8px;text-transform:uppercase;letter-spacing:.05em}
+button{font:inherit;color:inherit;background:#2a2a33;border:0;border-radius:10px;padding:8px 14px;cursor:pointer}
+button:active{transform:scale(.97)}
+button.pri{background:var(--acc);color:#1a1a1a;font-weight:600}
+button.ghost{background:transparent;color:var(--mut)}
+button:disabled{opacity:.4;cursor:default}
+input[type=text],input[type=password]{font:inherit;color:var(--txt);background:#121216;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0;flex:1}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(310px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
+.card.offline .ctl{opacity:.35;pointer-events:none}
+.top{display:flex;align-items:center;gap:12px}
+.dot{width:40px;height:40px;border-radius:50%;flex:none;background:#2c2c33;transition:background .25s,box-shadow .25s}
+.who{flex:1;min-width:0}
+.name{font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font-size:13px;color:var(--mut)}
+.sw{position:relative;width:54px;height:32px;flex:none}
+.sw input{opacity:0;width:0;height:0;position:absolute}
+.sw span{position:absolute;inset:0;background:#3a3a44;border-radius:32px;transition:.2s;cursor:pointer}
+.sw span:before{content:"";position:absolute;width:26px;height:26px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+span{background:var(--acc)}
+.sw input:checked+span:before{transform:translateX(22px)}
+.ctl{margin-top:16px;display:flex;flex-direction:column;gap:14px}
+.row{display:flex;align-items:center;gap:10px}
+.row .lbl{font-size:13px;color:var(--mut);width:22px;text-align:center}
+.row .val{font-size:13px;color:var(--mut);width:40px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:28px;border-radius:14px;outline:none;margin:0;
+ background:linear-gradient(90deg,#3a3a44,#f4f4f6);box-shadow:inset 0 0 0 1px #0005}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;border:3px solid #121216;box-shadow:0 1px 4px #0008}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #121216}
+input.warm{background:linear-gradient(90deg,#ff9f45,#ffe2b8 45%,#f4f8ff 70%,#bcd6ff)}
+.seg{display:flex;background:#121216;border-radius:12px;padding:3px}
+.seg button{flex:1;background:transparent;color:var(--mut);padding:7px}
+.seg button.on{background:#2f2f39;color:var(--txt)}
+.wheel{width:210px;height:210px;margin:2px auto 0;border-radius:50%;position:relative;touch-action:none;cursor:crosshair;
+ background:radial-gradient(closest-side,#fff,#fff0),conic-gradient(from 90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red)}
+.knob{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:3px solid #fff;border-radius:50%;box-shadow:0 1px 5px #000b;pointer-events:none}
+.chips{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
+.chips button{width:34px;height:34px;padding:0;border-radius:50%;box-shadow:inset 0 0 0 2px #0003}
+.chips.txt button{width:auto;border-radius:10px;padding:7px 12px;font-size:14px;color:#1a1a1a}
+.empty{color:var(--mut);text-align:center;padding:28px 16px}
+.banner{background:#3a2f12;border:1px solid #6b5520;border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:15px}
+.list{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.item{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.item:first-child{border-top:0}
+.item .mac{font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--mut)}
+.item .grow{flex:1;min-width:120px}
+.bars{display:inline-flex;gap:2px;align-items:flex-end;height:14px;margin-right:4px;vertical-align:-2px}
+.bars i{width:4px;background:#4a4a55;border-radius:1px}.bars i.on{background:#8fd18f}
+form{display:flex;gap:8px;flex-wrap:wrap;padding:12px}
+small{color:var(--mut)}
+footer{margin:26px 4px 0;font-size:13px;color:var(--mut);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+details summary{cursor:pointer;list-style:none}
+details summary::-webkit-details-marker{display:none}
+</style>
+</head>
+<body>
+<main>
+ <header>
+  <h1>Lumières</h1>
+  <button id="allBtn" class="ghost">Tout éteindre</button>
+ </header>
+ <div id="banner"></div>
+ <div id="cards" class="grid"></div>
+
+ <details id="setup">
+  <summary><h2>Réglages ▾</h2></summary>
+
+  <h2>Mes ampoules</h2>
+  <div id="mine" class="list"></div>
+
+  <h2>Ampoules à proximité</h2>
+  <div class="list">
+   <div class="item"><span class="grow"><small id="scanTxt">Allume tes ampoules Lepro pour les voir apparaître.</small></span>
+    <button id="scanBtn">Rechercher</button></div>
+   <div id="found"></div>
+  </div>
+
+  <h2>Wi-Fi</h2>
+  <div class="list">
+   <div class="item"><span class="grow" id="netTxt"></span></div>
+   <form id="wifiForm">
+    <input type="text" id="ssid" placeholder="Nom du réseau Wi-Fi (2,4 GHz)" autocomplete="off" autocapitalize="off">
+    <input type="password" id="pass" placeholder="Mot de passe">
+    <button class="pri">Enregistrer</button>
+   </form>
+  </div>
+ </details>
+
+ <footer><span id="ver"></span><span>Pilotage local, sans cloud</span></footer>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const H = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k.startsWith('on') ? e[k] = v : e.setAttribute(k, v);
+  for (const k of kids) e.append(k);
+  return e;
+};
+const post = (path, data) => fetch(path, {method: 'POST', body: new URLSearchParams(data)})
+  .then(r => r.ok ? r.json() : Promise.reject(r.status));
+
+let S = {bulbs: [], found: [], net: {}};
+const L = {};     // état local de chaque ampoule (ce que l'utilisateur voit)
+const UI = {};    // éléments de chaque carte
+const PRESETS = [[0,'#ff3b30'],[28,'#ff9500'],[52,'#ffd60a'],[120,'#34c759'],
+                 [180,'#32d2f0'],[225,'#0a60ff'],[275,'#af52de'],[320,'#ff2d92']];
+const WHITES = [['Chaud',0,'#ffc98a'],['Neutre',500,'#fff3df'],['Froid',1000,'#d8e7ff']];
+
+// ---------- couleurs d'aperçu
+function hsv(h, s, v) {
+  const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return `rgb(${[5,3,1].map(n => Math.round(f(n) * 255)).join(',')})`;
+}
+function whiteRGB(t) {  // 0 chaud -> 1000 froid
+  const a = [255,170,90], b = [255,250,240], c = [200,220,255], x = t / 1000;
+  const m = x < .5 ? a.map((v,i) => v + (b[i]-v) * x * 2) : b.map((v,i) => v + (c[i]-v) * (x-.5) * 2);
+  return `rgb(${m.map(Math.round).join(',')})`;
+}
+function preview(st) {
+  if (!st.on) return ['#2c2c33', 'none'];
+  const c = st.mode === 'colour' ? hsv(st.h, st.s / 1000, .45 + .55 * st.v / 1000) : whiteRGB(st.temp);
+  return [c, `0 0 24px ${c}`];
+}
+
+// ---------- envoi (limité pendant qu'on glisse un curseur)
+const pending = {}, timers = {}, lastSent = {};
+function send(mac, data) {
+  L[mac].t = Date.now();
+  pending[mac] = data;
+  const wait = 180 - (Date.now() - (lastSent[mac] || 0));
+  if (timers[mac]) return;
+  timers[mac] = setTimeout(() => {
+    timers[mac] = null; lastSent[mac] = Date.now();
+    const d = pending[mac]; pending[mac] = null;
+    if (d) post('/api/set', {mac, ...d}).catch(() => {});
+  }, Math.max(0, wait));
+}
+function sendMode(mac) {
+  const st = L[mac];
+  if (st.mode === 'colour') send(mac, {mode: 'colour', h: st.h, s: st.s, v: st.v});
+  else send(mac, {mode: 'white', bright: st.bright, temp: st.temp});
+}
+
+// ---------- carte d'une ampoule
+function makeCard(b) {
+  const mac = b.mac;
+  const u = UI[mac] = {};
+  u.dot = H('div', {class: 'dot'});
+  u.name = H('div', {class: 'name'});
+  u.sub = H('div', {class: 'sub'});
+  u.sw = H('input', {type: 'checkbox'});
+  u.sw.onchange = () => { L[mac].on = u.sw.checked; send(mac, {on: u.sw.checked ? 1 : 0}); paint(mac); };
+
+  u.br = H('input', {type: 'range', min: 1, max: 100});
+  u.brv = H('span', {class: 'val'});
+  u.br.oninput = () => {
+    const st = L[mac], v = u.br.value * 10;
+    if (st.mode === 'colour') st.v = v; else st.bright = v;
+    st.on = true; sendMode(mac); paint(mac);
+  };
+
+  u.segW = H('button', {onclick: () => { L[mac].mode = 'white'; L[mac].on = true; sendMode(mac); paint(mac); }}, 'Blanc');
+  u.segC = H('button', {onclick: () => { L[mac].mode = 'colour'; L[mac].on = true; sendMode(mac); paint(mac); }}, 'Couleur');
+
+  u.tp = H('input', {type: 'range', min: 0, max: 1000, class: 'warm'});
+  u.tp.oninput = () => { L[mac].temp = +u.tp.value; L[mac].on = true; sendMode(mac); paint(mac); };
+  const whites = H('div', {class: 'chips txt'}, ...WHITES.map(([n, t, c]) => H('button', {
+    style: `background:${c}`, onclick: () => { Object.assign(L[mac], {mode: 'white', temp: t, on: true}); sendMode(mac); paint(mac); }}, n)));
+  u.pW = H('div', {class: 'ctl', style: 'margin:0'}, H('div', {class: 'row'}, H('span', {class: 'lbl'}, '🔥'), u.tp, H('span', {class: 'lbl'}, '❄')), whites);
+
+  u.knob = H('div', {class: 'knob'});
+  u.wheel = H('div', {class: 'wheel'}, u.knob);
+  const pick = e => {
+    const r = u.wheel.getBoundingClientRect(), R = r.width / 2;
+    const dx = e.clientX - r.left - R, dy = e.clientY - r.top - R;
+    const st = L[mac];
+    st.h = Math.round((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360);
+    st.s = Math.round(Math.min(1, Math.hypot(dx, dy) / R) * 1000);
+    st.mode = 'colour'; st.on = true; sendMode(mac); paint(mac);
+  };
+  u.wheel.onpointerdown = e => { u.wheel.setPointerCapture(e.pointerId); pick(e); };
+  u.wheel.onpointermove = e => { if (e.buttons) pick(e); };
+  const chips = H('div', {class: 'chips'}, ...PRESETS.map(([h, c]) => H('button', {
+    style: `background:${c}`, 'aria-label': `teinte ${h}`,
+    onclick: () => { Object.assign(L[mac], {mode: 'colour', h, s: 1000, on: true}); sendMode(mac); paint(mac); }})));
+  u.pC = H('div', {class: 'ctl', style: 'margin:0'}, u.wheel, chips);
+
+  u.card = H('div', {class: 'card'},
+    H('div', {class: 'top'}, u.dot, H('div', {class: 'who'}, u.name, u.sub), H('label', {class: 'sw'}, u.sw, H('span'))),
+    H('div', {class: 'ctl'},
+      H('div', {class: 'row'}, H('span', {class: 'lbl'}, '☀'), u.br, u.brv),
+      H('div', {class: 'seg'}, u.segW, u.segC), u.pW, u.pC));
+  $('#cards').append(u.card);
+}
+
+const LINK = {ready: '', connecting: 'Connexion…', offline: 'Hors de portée ou éteinte au mur'};
+function paint(mac) {
+  const st = L[mac], u = UI[mac], b = S.bulbs.find(x => x.mac === mac) || {};
+  const [bg, glow] = preview(st);
+  u.dot.style.background = bg; u.dot.style.boxShadow = glow;
+  u.name.textContent = b.name || mac;
+  u.sub.textContent = LINK[b.link] ||
+    (st.on ? (st.mode === 'colour' ? 'Couleur' : 'Blanc') + ' · ' + Math.round((st.mode === 'colour' ? st.v : st.bright) / 10) + ' %' : 'Éteinte');
+  u.card.classList.toggle('offline', b.link !== 'ready');
+  u.sw.checked = st.on;
+  const br = Math.round((st.mode === 'colour' ? st.v : st.bright) / 10);
+  if (document.activeElement !== u.br) u.br.value = br;
+  u.brv.textContent = br + ' %';
+  if (document.activeElement !== u.tp) u.tp.value = st.temp;
+  u.segW.classList.toggle('on', st.mode !== 'colour');
+  u.segC.classList.toggle('on', st.mode === 'colour');
+  u.pW.style.display = st.mode === 'colour' ? 'none' : '';
+  u.pC.style.display = st.mode === 'colour' ? '' : 'none';
+  const a = st.h * Math.PI / 180, d = st.s / 1000 * 105;
+  u.knob.style.left = 105 + Math.cos(a) * d + 'px';
+  u.knob.style.top = 105 + Math.sin(a) * d + 'px';
+  u.knob.style.background = hsv(st.h, st.s / 1000, 1);
+}
+
+// ---------- réglages
+const bars = rssi => H('span', {class: 'bars', title: rssi + ' dBm'},
+  ...[-85, -72, -60].map((t, i) => H('i', {class: rssi >= t ? 'on' : '', style: `height:${5 + i * 4}px`})));
+let mineKey = '', foundKey = '';
+function renderSetup() {
+  const mk = S.bulbs.map(b => b.mac + b.name).join();
+  if (mk !== mineKey && !$('#mine').contains(document.activeElement)) {
+    mineKey = mk;
+    $('#mine').replaceChildren(...(S.bulbs.length ? S.bulbs.map(b => {
+      const inp = H('input', {type: 'text', value: b.name, maxlength: 32});
+      return H('div', {class: 'item'}, inp,
+        H('button', {onclick: () => post('/api/rename', {mac: b.mac, name: inp.value}).then(refresh)}, 'Renommer'),
+        H('button', {onclick: () => post('/api/identify', {mac: b.mac})}, 'Faire clignoter'),
+        H('button', {class: 'ghost', onclick: () => confirm(`Retirer « ${b.name} » ?`) && post('/api/remove', {mac: b.mac}).then(refresh)}, 'Retirer'),
+        H('div', {class: 'mac', style: 'width:100%'}, b.mac));
+    }) : [H('div', {class: 'item'}, H('small', {}, 'Aucune ampoule pour l’instant.'))]));
+  }
+  const full = S.bulbs.length >= S.max;
+  const fk = S.found.map(f => f.mac + Math.round(f.rssi / 6)).join() + full;
+  if (fk !== foundKey) {
+    foundKey = fk;
+    $('#found').replaceChildren(...S.found.map(f => {
+      const add = H('button', {class: 'pri', onclick: () => post('/api/add', {mac: f.mac}).then(refresh)}, 'Ajouter');
+      add.disabled = full;
+      return H('div', {class: 'item'}, H('span', {class: 'grow'}, bars(f.rssi), H('span', {class: 'mac'}, f.mac)), add);
+    }));
+  }
+  $('#scanTxt').textContent = full ? `Maximum atteint (${S.max} ampoules par pont).`
+    : S.disc ? 'Recherche en cours…' : S.found.length ? 'Plus fort = plus proche. Ferme l’app Lepro avant d’ajouter.' : 'Allume tes ampoules Lepro pour les voir apparaître.';
+  $('#scanBtn').disabled = S.disc;
+  $('#netTxt').innerHTML = '';
+  $('#netTxt').append(S.net.ap
+    ? H('span', {}, `Le pont a créé son propre réseau « ${S.net.ssid} ». Indique ton Wi-Fi pour le rejoindre :`)
+    : H('span', {}, `Connecté à « ${S.net.ssid} » · ${S.net.ip} · `, H('a', {href: 'http://lepro.local', style: 'color:var(--acc)'}, 'lepro.local')));
+}
+
+// ---------- synchronisation
+async function refresh() {
+  try { S = await (await fetch('/api/state')).json(); } catch { return; }
+  for (const b of S.bulbs) {
+    const fresh = {on: b.on, mode: b.mode, bright: b.bright, temp: b.temp, h: b.h, s: b.s, v: b.v};
+    if (!L[b.mac]) { L[b.mac] = {...fresh, t: 0}; makeCard(b); }
+    else if (Date.now() - L[b.mac].t > 2500) Object.assign(L[b.mac], fresh);
+    paint(b.mac);
+  }
+  for (const mac of Object.keys(UI)) if (!S.bulbs.some(b => b.mac === mac)) {
+    UI[mac].card.remove(); delete UI[mac]; delete L[mac];
+  }
+  if (!S.bulbs.length) $('#cards').replaceChildren(H('div', {class: 'card empty'},
+    'Aucune ampoule ajoutée. Ouvre les réglages ci-dessous pour en ajouter.'));
+  else $('#cards').querySelector('.empty')?.remove();
+  if (!S.bulbs.length || S.net.ap) $('#setup').open = true;
+  $('#banner').replaceChildren(...(S.net.ap ? [H('div', {class: 'banner'},
+    'Le pont n’est pas encore sur ton Wi-Fi : renseigne-le dans les réglages.')] : []));
+  const anyOn = S.bulbs.some(b => b.link === 'ready' && L[b.mac].on);
+  $('#allBtn').textContent = anyOn ? 'Tout éteindre' : 'Tout allumer';
+  $('#allBtn').style.visibility = S.bulbs.length ? '' : 'hidden';
+  $('#ver').textContent = 'Pont Lepro v' + S.v;
+  renderSetup();
+}
+
+$('#allBtn').onclick = () => {
+  const on = $('#allBtn').textContent === 'Tout allumer';
+  for (const b of S.bulbs) if (b.link === 'ready') { L[b.mac].on = on; send(b.mac, {on: on ? 1 : 0}); paint(b.mac); }
+  refresh();
+};
+$('#scanBtn').onclick = () => post('/api/scan', {}).then(refresh);
+$('#wifiForm').onsubmit = e => {
+  e.preventDefault();
+  if (!$('#ssid').value) return;
+  post('/api/wifi', {ssid: $('#ssid').value, pass: $('#pass').value}).then(() => {
+    document.body.innerHTML = '<p style="padding:24px">Enregistré. Le pont redémarre et rejoint « ' +
+      $('#ssid').value.replace(/</g, '&lt;') + ' ». Reconnecte ton téléphone à ce Wi-Fi puis ouvre <b>http://lepro.local</b>.</p>';
+  }).catch(() => alert('Nom ou mot de passe invalide'));
+};
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
