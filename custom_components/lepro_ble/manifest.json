@@ -1,0 +1,19 @@
+{
+  "domain": "lepro_ble",
+  "name": "Open Lepro Lights",
+  "bluetooth": [
+    {
+      "local_name": "LP",
+      "connectable": true
+    }
+  ],
+  "codeowners": ["@deca1111"],
+  "config_flow": true,
+  "dependencies": ["bluetooth_adapters"],
+  "documentation": "https://github.com/deca1111/open-lepro-lights",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/deca1111/open-lepro-lights/issues",
+  "requirements": ["lepro-ble==0.3.0"],
+  "version": "0.3.0"
+}

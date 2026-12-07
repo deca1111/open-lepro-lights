@@ -1,0 +1,13 @@
+"""Constants of the Open Lepro Lights integration."""
+
+from datetime import timedelta
+
+DOMAIN = "lepro_ble"
+
+# The bulb never pushes its state: poll it to catch changes made elsewhere
+# (the Lepro app, a wall switch).
+UPDATE_INTERVAL = timedelta(minutes=5)
+
+# Colour temperature range of the bulb, mapped onto its 0-1000 scale.
+MIN_KELVIN = 2700
+MAX_KELVIN = 6500
