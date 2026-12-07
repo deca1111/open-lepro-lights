@@ -6,9 +6,9 @@ static const NimBLEUUID SVC_UUID("1e2aa501-7292-4263-a8f1-be907f039a1f");
 static const NimBLEUUID WRITE_UUID("1e2aa502-7292-4263-a8f1-be907f039a1f");
 static const NimBLEUUID NOTIFY_UUID("1e2aa503-7292-4263-a8f1-be907f039a1f");
 
-// L'ampoule attend une heure Unix dans la poignée de main. Sans NTP, on
-// envoie une date fixe plausible (elle ne s'en sert que pour ses minuteries).
-static constexpr uint32_t FALLBACK_EPOCH = 1796515200;  // 6 déc. 2026
+// The bulb expects a Unix time in the handshake. Without NTP we send a fixed
+// plausible date (it only uses it for its timers).
+static constexpr uint32_t FALLBACK_EPOCH = 1796515200;  // 6 Dec 2026
 static constexpr uint32_t HANDSHAKE_TIMEOUT_MS = 3000;
 
 Print* LeproBulb::log = nullptr;
@@ -35,7 +35,7 @@ LeproBulb::LeproBulb(const char* mac) {
 LeproBulb::~LeproBulb() {
   if (client_) {
     client_->setClientCallbacks(nullptr, false);
-    NimBLEDevice::deleteClient(client_);  // déconnecte si besoin
+    NimBLEDevice::deleteClient(client_);  // disconnects if needed
   }
   vQueueDelete(rxQueue_);
 }
@@ -50,7 +50,7 @@ bool LeproBulb::connect(const NimBLEAddress& addr, uint32_t timeoutMs) {
   if (!client_) {
     client_ = NimBLEDevice::createClient();
     if (!client_) {
-      LOGF("[%s] plus de connexion Bluetooth disponible\n", mac_);
+      LOGF("[%s] no Bluetooth connection slot left\n", mac_);
       return false;
     }
     client_->setClientCallbacks(&callbacks_, false);
@@ -58,7 +58,7 @@ bool LeproBulb::connect(const NimBLEAddress& addr, uint32_t timeoutMs) {
   client_->setConnectTimeout(timeoutMs);
   dropped_ = false;
   if (!client_->connect(addr)) {
-    LOGF("[%s] connexion impossible\n", mac_);
+    LOGF("[%s] connection failed\n", mac_);
     return false;
   }
   mtu_ = client_->getMTU();
@@ -75,13 +75,13 @@ bool LeproBulb::connect(const NimBLEAddress& addr, uint32_t timeoutMs) {
         memcpy(c.data, data, c.len);
         xQueueSend(rxQueue_, &c, 0);
       })) {
-    LOGF("[%s] ce n'est pas une ampoule Lepro compatible\n", mac_);
+    LOGF("[%s] not a compatible Lepro bulb\n", mac_);
     client_->disconnect();
     chWrite_ = nullptr;
     return false;
   }
 
-  // Nouvelle session : nouvel aléa, nouvelle clé.
+  // New session: new random value, new key.
   uint32_t r = esp_random();
   lepro::sessionKey(macBytes_, r, keySession_);
   seq_ = 1;
@@ -96,7 +96,7 @@ bool LeproBulb::connect(const NimBLEAddress& addr, uint32_t timeoutMs) {
   size_t n = lepro::encrypt(keyStatic_, lepro::IV_HANDSHAKE, plain, 16, enc);
   link_ = Link::Handshake;
   handshakeAt_ = millis();
-  LOGF("[%s] connectée (MTU %u), poignée de main...\n", mac_, mtu_);
+  LOGF("[%s] connected (MTU %u), handshake...\n", mac_, mtu_);
   if (!sendFrame(lepro::CMD_SEARCH, enc, n)) {
     disconnect();
     return false;
@@ -119,7 +119,7 @@ void LeproBulb::poll() {
   if (dropped_) {
     dropped_ = false;
     char why[40];
-    snprintf(why, sizeof why, "déconnectée (raison %d)", dropReason_);
+    snprintf(why, sizeof why, "disconnected (reason %d)", dropReason_);
     dropLink(why);
   }
 
@@ -132,9 +132,9 @@ void LeproBulb::poll() {
   while (rxLen_) {
     lepro::Frame f;
     int used = lepro::parseFrame(rxBuf_, rxLen_, f);
-    if (used == 0) break;  // trame incomplète : la suite arrive
+    if (used == 0) break;  // incomplete frame: the rest is coming
     if (used < 0)
-      used = 1;  // octet parasite : on se resynchronise
+      used = 1;  // stray byte: resynchronise
     else
       handleFrame(f);
     memmove(rxBuf_, rxBuf_ + used, rxLen_ - used);
@@ -143,9 +143,8 @@ void LeproBulb::poll() {
 
   if (link_ == Link::Handshake &&
       millis() - handshakeAt_ > HANDSHAKE_TIMEOUT_MS) {
-    // Jamais vu en pratique, mais on laisse une chance aux commandes.
-    LOGF("[%s] pas de réponse à la poignée de main, on continue quand même\n",
-         mac_);
+    // Never seen in practice, but give the commands a chance anyway.
+    LOGF("[%s] no handshake reply, carrying on anyway\n", mac_);
     link_ = Link::Ready;
     queryState();
   }
@@ -173,8 +172,8 @@ bool LeproBulb::sendEncrypted(uint16_t cmd, const uint8_t* plain, size_t len) {
 
 bool LeproBulb::sendJson(const char* json) {
   if (link_ == Link::Offline) return false;
-  if (log && verbose) log->printf("[%s] commande %s\n", mac_, json);
-  // Le firmware de l'ampoule attend le \0 final.
+  if (log && verbose) log->printf("[%s] command %s\n", mac_, json);
+  // The bulb firmware expects the trailing \0.
   return sendEncrypted(lepro::CMD_DP_SET, (const uint8_t*)json,
                        strlen(json) + 1);
 }
@@ -223,7 +222,8 @@ bool LeproBulb::setColour(int hue, int sat, int val) {
   return true;
 }
 
-// Lit "dN":123 ou "dN":true dans un JSON plat. false si la clé est absente.
+// Reads "dN":123 or "dN":true in a flat JSON object. false if the key is
+// missing.
 static bool jsonInt(const char* js, const char* key, int& out) {
   char pat[12];
   snprintf(pat, sizeof pat, "\"%s\":", key);
@@ -262,10 +262,10 @@ void LeproBulb::handleFrame(const lepro::Frame& f) {
   int m = lepro::decrypt(keySession_, lepro::IV_DATA, f.payload, f.len, plain);
   if (verbose && log) {
     log->printf("[%s] <- 0x%04x seq=%u%s : ", mac_, f.cmd, f.seq,
-                f.crcOk ? "" : " CRC FAUX");
+                f.crcOk ? "" : " BAD CRC");
     if (m >= 0) logHex(log, plain, m);
     else logHex(log, f.payload, f.len);
-    log->println(m >= 0 ? "" : " (non déchiffré)");
+    log->println(m >= 0 ? "" : " (not decrypted)");
   }
   if (m < 0) return;
   plain[m] = 0;
@@ -276,19 +276,19 @@ void LeproBulb::handleFrame(const lepro::Frame& f) {
     case lepro::CMD_DEVINFO_ALT:
       if (link_ == Link::Handshake) {
         link_ = Link::Ready;
-        LOGF("[%s] prête\n", mac_);
+        LOGF("[%s] ready\n", mac_);
         queryState();
       }
       break;
     case lepro::CMD_ACK:
-      if (status != 0) LOGF("[%s] commande refusée (statut %lu)\n", mac_,
+      if (status != 0) LOGF("[%s] command rejected (status %lu)\n", mac_,
                             (unsigned long)status);
       break;
     case lepro::CMD_DP_REPORT:
-      if (verbose && log) log->printf("[%s] état %s\n", mac_, (char*)plain);
+      if (verbose && log) log->printf("[%s] state %s\n", mac_, (char*)plain);
       applyReport((const char*)plain);
       break;
     default:
-      break;  // 0x2000 (journal interne) et autres : ignorés
+      break;  // 0x2000 (internal log) and others: ignored
   }
 }

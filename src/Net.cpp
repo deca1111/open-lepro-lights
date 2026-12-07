@@ -1,20 +1,19 @@
-// Réseau : rejoindre le Wi-Fi de la maison, sinon créer un réseau de
-// configuration « lepro-XXXX ».
+// Network: join the home Wi-Fi, otherwise open a "lepro-XXXX" setup network.
 //
-// Ordre de priorité des identifiants :
-//   1. ceux enregistrés depuis la page web (mémoire du C3) ;
-//   2. ceux de src/wifi_secrets.h s'il existe (pratique en développement).
+// Where the credentials come from, in order:
+//   1. those saved from the web page (C3 memory);
+//   2. those in src/wifi_secrets.h if it exists (handy for development).
 //
-// Le réseau de configuration ne s'ouvre que :
-//   - s'il n'y a aucun Wi-Fi enregistré ;
-//   - si le Wi-Fi enregistré n'a encore jamais fonctionné (faute de frappe) ;
-//   - si on reste appuyé 5 s sur le bouton BOOT (changement de box).
-// Un Wi-Fi qui a déjà fonctionné est réessayé indéfiniment : après une coupure
-// de courant, le C3 redémarre souvent avant la box, et il ne doit pas rester
-// bloqué sur son propre réseau.
+// The setup network only opens:
+//   - when no Wi-Fi is saved;
+//   - when the saved Wi-Fi has never worked (typo in the password);
+//   - when the BOOT button is held for 5 s (new router).
+// A Wi-Fi that has worked before is retried forever: after a power cut the C3
+// often restarts before the router, and must not get stuck on its own
+// network.
 //
-// Le mot de passe du réseau de configuration est tiré au hasard une fois pour
-// toutes et affiché sur le port série : il n'est écrit nulle part dans le code.
+// The password of the setup network is drawn at random once and printed on
+// the serial port: it is not written anywhere in the code.
 
 #include <DNSServer.h>
 #include <ESPmDNS.h>
@@ -32,20 +31,20 @@ namespace net {
 static const char* HOSTNAME = "lepro";  // http://lepro.local
 static constexpr uint32_t JOIN_TIMEOUT_MS = 15000;
 static constexpr uint32_t RETRY_MS = 30000;
-// Ouvert à la main alors qu'un Wi-Fi est enregistré : on le referme au bout
-// de 10 min si personne ne s'y est connecté, et on retourne sur le Wi-Fi.
+// Opened by hand while a Wi-Fi is saved: close it after 10 min if nobody
+// joined, and go back to the Wi-Fi.
 static constexpr uint32_t SETUP_IDLE_MS = 10 * 60 * 1000;
 
 static String staSsid, staPass;
 static String apSsid, apPass;
 static bool apMode = false;
 static bool wasConnected = false;
-static bool staProven = false;  // le Wi-Fi enregistré a déjà fonctionné
+static bool staProven = false;  // the saved Wi-Fi has worked before
 static uint32_t lastTry = 0, apSince = 0, restartAt = 0;
 static DNSServer dns;
 
-// Mot de passe du réseau de configuration : 8 caractères sans ambiguïté
-// (ni 0/O ni 1/l), tiré une fois puis gardé en mémoire.
+// Password of the setup network: 8 unambiguous characters (no 0/O or 1/l),
+// drawn once and then kept in memory.
 static void loadApCredentials() {
   uint64_t mac = ESP.getEfuseMac();
   char name[16];
@@ -65,8 +64,8 @@ static void loadApCredentials() {
   p.end();
 }
 
-// Un réseau qui a déjà fonctionné au moins une fois est « sûr » : on le
-// réessaie indéfiniment au lieu d'ouvrir le réseau de configuration.
+// A network that has worked at least once is "proven": retry it forever
+// instead of opening the setup network.
 static bool provenNetwork(const String& ssid) {
   Preferences p;
   p.begin("wifi", true);
@@ -77,7 +76,7 @@ static bool provenNetwork(const String& ssid) {
 
 static void markProven(const String& ssid) {
   staProven = true;
-  if (provenNetwork(ssid)) return;  // évite d'user la mémoire flash
+  if (provenNetwork(ssid)) return;  // spare the flash memory
   Preferences p;
   p.begin("wifi", false);
   p.putString("ok", ssid);
@@ -86,8 +85,8 @@ static void markProven(const String& ssid) {
 
 static void startJoin() {
   WiFi.begin(staSsid.c_str(), staPass.c_str());
-  // Les C3 Super Mini ont une antenne mal adaptée : à pleine puissance,
-  // beaucoup n'arrivent pas à se connecter. 8,5 dBm suffit dans une maison.
+  // C3 Super Mini boards have a badly matched antenna: at full power many of
+  // them cannot connect. 8.5 dBm is plenty in a house.
   WiFi.setTxPower(WIFI_POWER_8_5dBm);
   lastTry = millis();
 }
@@ -97,10 +96,10 @@ static bool join() {
   WiFi.setHostname(HOSTNAME);
   WiFi.setAutoReconnect(true);
   startJoin();
-  Serial.printf("Wi-Fi : connexion à « %s »", staSsid.c_str());
+  Serial.printf("Wi-Fi: connecting to \"%s\"", staSsid.c_str());
   for (uint32_t t0 = millis(); millis() - t0 < JOIN_TIMEOUT_MS;) {
     if (WiFi.status() == WL_CONNECTED) {
-      Serial.printf("\nWi-Fi OK : http://%s  ou  http://%s.local\n",
+      Serial.printf("\nWi-Fi OK: http://%s  or  http://%s.local\n",
                     WiFi.localIP().toString().c_str(), HOSTNAME);
       wasConnected = true;
       markProven(staSsid);
@@ -109,14 +108,14 @@ static bool join() {
     delay(250);
     Serial.print('.');
   }
-  Serial.printf("\n!! échec (statut %d). Réseaux 2,4 GHz visibles :\n",
+  Serial.printf("\n!! failed (status %d). Visible 2.4 GHz networks:\n",
                 WiFi.status());
   int n = WiFi.scanNetworks();
   for (int i = 0; i < n; i++)
-    Serial.printf("   « %s »  %d dBm%s\n", WiFi.SSID(i).c_str(), WiFi.RSSI(i),
-                  WiFi.SSID(i) == staSsid ? "  <- c'est lui" : "");
+    Serial.printf("   \"%s\"  %d dBm%s\n", WiFi.SSID(i).c_str(), (int)WiFi.RSSI(i),
+                  WiFi.SSID(i) == staSsid ? "  <- this one" : "");
   WiFi.scanDelete();
-  startJoin();  // le scan a interrompu la tentative : on relance
+  startJoin();  // the scan interrupted the attempt: start again
   return false;
 }
 
@@ -127,11 +126,11 @@ static void startAP() {
   WiFi.mode(WIFI_AP);
   WiFi.softAP(apSsid.c_str(), apPass.c_str());
   WiFi.setTxPower(WIFI_POWER_8_5dBm);
-  // Toutes les requêtes DNS pointent vers nous : le téléphone croit à un
-  // portail captif et ouvre la page tout seul.
+  // Every DNS request points to us: the phone thinks it is a captive portal
+  // and opens the page by itself.
   dns.start(53, "*", WiFi.softAPIP());
-  Serial.printf("Wi-Fi : réseau de configuration « %s » ouvert, mot de passe "
-                "%s, page sur http://%s\n",
+  Serial.printf("Wi-Fi: setup network \"%s\" open, password %s, page at "
+                "http://%s\n",
                 apSsid.c_str(), apPass.c_str(),
                 WiFi.softAPIP().toString().c_str());
 }
@@ -149,24 +148,24 @@ void begin() {
     staPass = WIFI_PASS;
   }
 #endif
-  Serial.printf("Réseau de configuration : « %s », mot de passe %s\n",
-                apSsid.c_str(), apPass.c_str());
+  Serial.printf("Setup network: \"%s\", password %s\n", apSsid.c_str(),
+                apPass.c_str());
 
   staProven = staSsid.length() && provenNetwork(staSsid);
 
   if (!staSsid.length()) {
-    Serial.println("Aucun Wi-Fi enregistré.");
+    Serial.println("No Wi-Fi saved.");
     startAP();
   } else if (!join()) {
     if (staProven) {
-      Serial.println("Ce Wi-Fi a déjà fonctionné : nouvel essai toutes les "
-                     "30 s (box encore en train de démarrer ?)");
+      Serial.println("This Wi-Fi has worked before: retrying every 30 s "
+                     "(router still starting?)");
     } else {
-      Serial.println("Ce Wi-Fi n'a jamais fonctionné : mot de passe erroné ?");
+      Serial.println("This Wi-Fi has never worked: wrong password?");
       startAP();
     }
   }
-  if (staSsid.length()) configTime(0, 0, "pool.ntp.org");  // heure pour l'ampoule
+  if (staSsid.length()) configTime(0, 0, "pool.ntp.org");  // time for the bulb
   MDNS.begin(HOSTNAME);
   MDNS.addService("http", "tcp", 80);
 }
@@ -178,18 +177,18 @@ void loop() {
     dns.processNextRequest();
     if (staProven && WiFi.softAPgetStationNum() == 0) {
       if (millis() - apSince > SETUP_IDLE_MS) {
-        Serial.println("Réseau de configuration inutilisé : retour au Wi-Fi");
+        Serial.println("Setup network unused: back to the Wi-Fi");
         ESP.restart();
       }
     } else {
-      apSince = millis();  // quelqu'un est connecté : on ne ferme pas
+      apSince = millis();  // someone is connected: keep it open
     }
     return;
   }
 
   if (WiFi.status() == WL_CONNECTED) {
     if (!wasConnected) {
-      Serial.printf("Wi-Fi OK : http://%s  ou  http://%s.local\n",
+      Serial.printf("Wi-Fi OK: http://%s  or  http://%s.local\n",
                     WiFi.localIP().toString().c_str(), HOSTNAME);
       markProven(staSsid);
     }
@@ -197,9 +196,9 @@ void loop() {
     return;
   }
   if (wasConnected) {
-    Serial.println("Wi-Fi perdu, reconnexion...");
+    Serial.println("Wi-Fi lost, reconnecting...");
     wasConnected = false;
-    lastTry = millis();  // la reconnexion automatique essaie d'abord
+    lastTry = millis();  // let the automatic reconnection try first
   }
   if (staSsid.length() && millis() - lastTry > RETRY_MS) {
     WiFi.disconnect();
@@ -209,7 +208,7 @@ void loop() {
 
 void startSetup() {
   if (apMode) return;
-  Serial.println("Ouverture du réseau de configuration à la demande");
+  Serial.println("Opening the setup network on request");
   startAP();
 }
 
@@ -229,7 +228,7 @@ bool saveWifi(const String& ssid, const String& pass) {
   p.putString("ssid", ssid);
   p.putString("pass", pass);
   p.end();
-  restartAt = millis() + 1500;  // le temps de répondre à la page
+  restartAt = millis() + 1500;  // time to answer the page
   return true;
 }
 

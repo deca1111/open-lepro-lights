@@ -3,8 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
-// mbedtls 4 a rendu son API AES privée : on passe par le pilote AES matériel
-// d'Espressif, qui fait exactement la même chose.
+// mbedtls 4 made its AES API private: use Espressif's hardware AES driver,
+// which does exactly the same thing.
 #include "aes/esp_aes.h"
 
 namespace lepro {
@@ -54,13 +54,13 @@ void sessionKey(const uint8_t mac[6], uint32_t r, uint8_t key[16]) {
 
 size_t encrypt(const uint8_t key[16], const uint8_t iv[16], const uint8_t* in,
                size_t len, uint8_t* out) {
-  // PKCS7 : on ajoute toujours entre 1 et 16 octets.
+  // PKCS#7: always adds between 1 and 16 bytes.
   size_t padded = (len & ~(size_t)15) + 16;
   uint8_t pad = padded - len;
   memcpy(out, in, len);
   memset(out + len, pad, pad);
 
-  uint8_t ivCopy[16];  // mbedtls modifie l'IV : on travaille sur une copie
+  uint8_t ivCopy[16];  // the driver updates the IV: work on a copy
   memcpy(ivCopy, iv, 16);
   esp_aes_context ctx;
   esp_aes_init(&ctx);
@@ -108,9 +108,9 @@ size_t buildFrame(uint16_t seq, uint16_t cmd, const uint8_t* payload,
 void handshakePlain(uint16_t mtu, uint32_t r, uint32_t epoch,
                     uint8_t out[16]) {
   putU32BE(out + 0, 0x5A5AA5A5);
-  putU32BE(out + 4, mtu - 3);  // charge utile max d'une écriture
-  putU32BE(out + 8, r);        // aléa qui entre dans la clé de session
-  putU32BE(out + 12, epoch);   // heure Unix (l'ampoule n'a pas d'horloge)
+  putU32BE(out + 4, mtu - 3);  // max payload of one write
+  putU32BE(out + 8, r);        // random value that goes into the session key
+  putU32BE(out + 12, epoch);   // Unix time (the bulb has no clock)
 }
 
 bool parseMac(const char* text, uint8_t out[6]) {
@@ -126,7 +126,7 @@ bool parseMac(const char* text, uint8_t out[6]) {
 }
 
 bool selfTest() {
-  // Trame réelle capturée entre l'app iPhone et une ampoule :
+  // Real frame captured between the iPhone app and a bulb:
   // {"d1":0}, R = 0x6B8B4567, seq 0x30, MAC fc:e8:c0:11:6d:16.
   static const uint8_t mac[6] = {0xfc, 0xe8, 0xc0, 0x11, 0x6d, 0x16};
   static const uint8_t expected[] = {

@@ -20,8 +20,9 @@ your local network.
 
 - Up to **3 bulbs** per bridge, found by a Bluetooth scan and added from the
   page.
-- Web page for phone and desktop: switch, brightness, warm/cool white,
-  colour wheel and presets, "all on / all off", rename, blink to identify.
+- Web page for phone and desktop, in English or French: switch,
+  brightness, warm/cool white, colour wheel and presets, "all on / all
+  off", rename, blink to identify.
 - Works on your home Wi-Fi at **http://lepro.local**, or on its own
   setup network the first time.
 - Reads the real state of each bulb when it connects.
@@ -68,18 +69,19 @@ Optional, for development: copy `src/wifi_secrets.example.h` to
    every boot (it is random and different for each board).
 2. Join that network with your phone. The setup page opens by itself
    (otherwise go to http://192.168.4.1).
-3. Enter your home Wi-Fi in **Réglages → Wi-Fi**. The bridge restarts and
+3. Enter your home Wi-Fi in **Settings → Wi-Fi**. The bridge restarts and
    joins it.
 4. Back on your home Wi-Fi, open **http://lepro.local** (or the IP address
    shown in the serial monitor).
-5. Switch your bulbs on, close the Lepro app, open **Réglages** and press
-   **Ajouter** next to each bulb found. The closest one has the most bars;
-   **Faire clignoter** blinks a bulb so you know which is which.
+5. Switch your bulbs on, close the Lepro app, open **Settings** and press
+   **Add** next to each bulb found. The closest one has the most bars;
+   **Blink** makes a bulb blink so you know which is which.
 
 To move the bridge to another Wi-Fi later, hold **BOOT for 5 seconds**: the
 setup network opens again (the LED blinks fast).
 
-> The interface is in French for now. Translations are welcome.
+> The page follows the language of your phone (English or French). Add
+> `?lang=en` or `?lang=fr` to the address to force one.
 
 ## Board button and LED
 
@@ -146,7 +148,6 @@ ESP32 projects (a wall switch, for instance).
   work through Home Assistant's HomeKit Bridge.
 - Battery-powered wall buttons talking to the bridge (ESP-NOW).
 - HomeKit directly on the bridge.
-- English interface.
 
 ## Troubleshooting
 
@@ -154,12 +155,12 @@ ESP32 projects (a wall switch, for instance).
   and the name is exact: the serial monitor lists the networks it can see.
   Super Mini boards have a weak antenna, so the bridge already lowers its
   transmit power, which helps a lot.
-- **A bulb shows "Hors de portée ou éteinte au mur" (out of range or
-  switched off).** Check its wall switch, close the Lepro app on every
+- **A bulb shows "Out of range or switched off at the wall".** Check its
+  wall switch, close the Lepro app on every
   phone, move the bridge closer, or power-cycle the bulb.
 - **http://lepro.local does not open.** Some Android phones do not support
   `.local` names: use the IP address shown in the serial monitor and in
-  **Réglages → Wi-Fi**.
+  **Settings → Wi-Fi**.
 
 ## Contributing
 
@@ -167,7 +168,7 @@ Issues and pull requests are welcome, especially:
 
 - reports from other Lepro models (model, firmware, does it work?);
 - BLE captures of features not covered yet (scenes, music mode);
-- translations of the web page.
+- translations of the web page into more languages.
 
 ## Disclaimer
 

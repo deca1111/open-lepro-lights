@@ -1,13 +1,13 @@
-// LeproBulb : une connexion Bluetooth à une ampoule Lepro.
+// LeproBulb: one Bluetooth connection to a Lepro bulb.
 //
-// Utilisation :
+// Usage:
 //   LeproBulb bulb("fc:e8:c0:11:6d:16");
-//   bulb.connect(adresseVueAuScan);   // bloquant, quelques centaines de ms
-//   ... dans loop() : bulb.poll();
+//   bulb.connect(addressSeenByScan);   // blocking, a few hundred ms
+//   ... in loop(): bulb.poll();
 //   if (bulb.ready()) bulb.setColour(120, 1000, 1000);
 //
-// Toutes les méthodes s'appellent depuis la même tâche (loop()). La pile
-// Bluetooth ne fait que déposer les notifications dans une file.
+// Call every method from the same task (loop()). The Bluetooth stack only
+// pushes notifications into a queue.
 #pragma once
 #include <Arduino.h>
 #include <NimBLEDevice.h>
@@ -15,14 +15,14 @@
 #include "LeproProtocol.h"
 
 struct LeproState {
-  bool known = false;   // false tant qu'on n'a rien lu ni envoyé
+  bool known = false;   // false until something was read or sent
   bool on = false;      // d1
-  bool colour = false;  // d2 : 0 = blanc, 1 = couleur
-  int bright = 1000;    // d3 : luminosité du blanc, 10-1000
-  int temp = 500;       // d4 : température du blanc, 0-1000
-  int hue = 0;          // d5 : teinte 0-360
-  int sat = 1000;       //      saturation 0-1000
-  int val = 1000;       //      luminosité de la couleur 10-1000
+  bool colour = false;  // d2: 0 = white, 1 = colour
+  int bright = 1000;    // d3: white brightness, 10-1000
+  int temp = 500;       // d4: white temperature, 0 warm - 1000 cool
+  int hue = 0;          // d5: hue 0-360
+  int sat = 1000;       //     saturation 0-1000
+  int val = 1000;       //     colour brightness 10-1000
 };
 
 class LeproBulb {
@@ -39,21 +39,21 @@ class LeproBulb {
   bool ready() const { return link_ == Link::Ready; }
   const LeproState& state() const { return state_; }
 
-  // Se connecte et lance la poignée de main. Bloquant (<= timeoutMs).
+  // Connects and starts the handshake. Blocking (<= timeoutMs).
   bool connect(const NimBLEAddress& addr, uint32_t timeoutMs = 4000);
   void disconnect();
-  // À appeler souvent : traite les réponses, détecte les déconnexions.
+  // Call often: handles replies, detects disconnections.
   void poll();
 
   bool setPower(bool on);
   bool setWhite(int bright, int temp);
   bool setColour(int hue, int sat, int val);
-  bool sendJson(const char* json);  // JSON brut, ex. {"d1":1}
-  bool queryState();                // l'ampoule répond par 0x1103
+  bool sendJson(const char* json);  // raw JSON, e.g. {"d1":1}
+  bool queryState();                // the bulb replies with 0x1103
 
-  // Journal (nullptr = silencieux) et niveau de détail.
+  // Log output (nullptr = silent) and level of detail.
   static Print* log;
-  static bool verbose;  // affiche chaque trame envoyée et reçue
+  static bool verbose;  // print every frame sent and received
 
  private:
   struct Chunk {

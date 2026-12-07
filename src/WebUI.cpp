@@ -1,37 +1,37 @@
-// Page web et API JSON du pont.
+// Web page and JSON API of the bridge.
 //
-//   GET  /               la page (web/index.html, embarquée à la compilation)
-//   GET  /api/state      état du pont, des ampoules et de celles à proximité
-//   POST /api/set        mac + (on=0|1) ou (mode=white&bright&temp)
-//                        ou (mode=colour&h&s&v)
+//   GET  /               the page (web/index.html, embedded at build time)
+//   GET  /api/state      state of the bridge, its bulbs and the ones nearby
+//   POST /api/set        mac + (on=0|1) or (mode=white&bright&temp)
+//                        or (mode=colour&h&s&v)
 //   POST /api/add        mac [name]     POST /api/remove   mac
 //   POST /api/rename     mac name       POST /api/identify mac
-//   POST /api/scan       lancer une recherche de 20 s
-//   POST /api/wifi       ssid pass      (réseau de configuration seulement)
+//   POST /api/scan       search for bulbs for 20 s
+//   POST /api/wifi       ssid pass      (setup network only)
 //
-// Protections de l'API (la page n'a pas de mot de passe : tout appareil du
-// Wi-Fi peut piloter les lampes, comme pour la plupart des objets connectés) :
-//   - les POST exigent l'en-tête « X-Lepro: 1 ». Un autre site ouvert dans le
-//     navigateur ne peut pas l'ajouter sans l'accord du pont (requête CORS
-//     préalable, que le pont ne donne jamais) : il ne peut donc rien commander ;
-//   - l'en-tête Host doit être l'adresse IP du pont ou son nom local. Ça bloque
-//     un site qui ferait pointer son propre nom de domaine vers le pont
-//     (« DNS rebinding ») pour contourner la règle précédente.
+// API protections (the page has no password: any device on the Wi-Fi can
+// control the lights, as with most smart home devices):
+//   - POST requests need the "X-Lepro: 1" header. Another website open in the
+//     browser cannot add it without the bridge's consent (CORS preflight,
+//     which the bridge never grants), so it cannot send any command;
+//   - the Host header must be the bridge's IP address or its local name. This
+//     blocks a website that would point its own domain name at the bridge
+//     ("DNS rebinding") to get around the previous rule.
 
 #include <WebServer.h>
 
 #include "App.h"
 
-// web/index.html, ajouté au firmware par board_build.embed_txtfiles
+// web/index.html, added to the firmware by board_build.embed_txtfiles
 extern const char INDEX_HTML[] asm("_binary_web_index_html_start");
 
 namespace web {
 
 static WebServer server(80);
 
-// Noms sous lesquels le pont peut être joint : « lepro », « lepro.local »,
-// ou le nom que lui donne la box (lepro.lan, lepro.home...). Ces suffixes ne
-// peuvent pas être achetés sur Internet, contrairement à un vrai domaine.
+// Names the bridge can be reached by: "lepro", "lepro.local", or the name
+// the router gives it (lepro.lan, lepro.home...). These suffixes cannot be
+// bought on the Internet, unlike a real domain.
 static bool localHost(String host) {
   int colon = host.indexOf(':');
   if (colon >= 0) host.remove(colon);
@@ -55,7 +55,7 @@ static bool trusted(bool write) {
   return false;
 }
 
-// Enregistre une route de l'API, avec les vérifications ci-dessus.
+// Registers an API route, with the checks above.
 static void api(const char* path, HTTPMethod method,
                 std::function<void()> handler) {
   server.on(path, method, [method, handler] {
@@ -92,7 +92,7 @@ static void sendState() {
              st.colour ? "colour" : "white", st.bright, st.temp, st.hue,
              st.sat, st.val);
     js += buf;
-    js += s.name + "\"}";  // déjà nettoyé par cleanName()
+    js += s.name + "\"}";  // already cleaned by cleanName()
   }
   js += "],\"found\":[";
   bool first = true;
@@ -151,13 +151,13 @@ void begin() {
     bridge::startDiscovery();
     reply(true);
   });
-  // Changer de Wi-Fi n'est possible que depuis le réseau de configuration,
-  // ouvert en restant appuyé 5 s sur BOOT : il faut avoir le pont en main.
+  // Changing the Wi-Fi is only possible from the setup network, opened by
+  // holding BOOT for 5 s: you need the bridge in your hands.
   api("/api/wifi", HTTP_POST, [] {
     if (!net::isAP()) return reply(false);
     reply(net::saveWifi(server.arg("ssid"), server.arg("pass")));
   });
-  // Portail captif : toute autre adresse renvoie vers la page.
+  // Captive portal: any other address redirects to the page.
   server.onNotFound([] {
     server.sendHeader("Location", "http://" + net::ip() + "/");
     server.send(302, "text/plain", "");

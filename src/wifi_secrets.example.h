@@ -1,6 +1,6 @@
-// Optionnel : pour que le C3 rejoigne ton réseau Wi-Fi au lieu de créer le
-// sien, copie ce fichier en « wifi_secrets.h » (même dossier) et remplis-le.
-// wifi_secrets.h n'est pas suivi par git.
+// Optional, for development: to have the C3 join your Wi-Fi without going
+// through the setup page, copy this file to "wifi_secrets.h" (same folder)
+// and fill it in. wifi_secrets.h is ignored by git.
 #pragma once
-#define WIFI_SSID "nom-de-ton-wifi"
-#define WIFI_PASS "mot-de-passe"
+#define WIFI_SSID "your-wifi-name"
+#define WIFI_PASS "your-password"

@@ -1,7 +1,7 @@
-// Les ampoules du pont : liste mémorisée, recherche, connexions.
+// The bulbs of the bridge: saved list, discovery, connections.
 //
-// Règle d'or : on ne pilote QUE les ampoules ajoutées par l'utilisateur.
-// Dans un immeuble, le C3 voit aussi les ampoules Lepro des voisins.
+// Golden rule: only control the bulbs the user added. In a block of flats,
+// the C3 also sees the neighbours' Lepro bulbs.
 
 #include <Preferences.h>
 
@@ -10,8 +10,8 @@
 namespace bridge {
 
 static const NimBLEUUID SVC_UUID("1e2aa501-7292-4263-a8f1-be907f039a1f");
-static constexpr uint32_t SEEN_FRESH_MS = 10000;   // annonce récente
-static constexpr uint32_t NEARBY_KEEP_MS = 60000;  // liste « à proximité »
+static constexpr uint32_t SEEN_FRESH_MS = 10000;   // recent advertisement
+static constexpr uint32_t NEARBY_KEEP_MS = 60000;  // "nearby" list
 static constexpr uint32_t RETRY_MS = 5000;
 static constexpr uint32_t BLINK_MS = 400;
 
@@ -21,8 +21,8 @@ static std::vector<Found> found;
 static uint32_t discoverUntil = 0;
 static Preferences prefs;
 
-// Les résultats de scan arrivent dans la tâche Bluetooth : on les copie dans
-// une file et on les traite dans loop().
+// Scan results arrive in the Bluetooth task: copy them into a queue and
+// handle them in loop().
 struct Seen {
   char mac[18];
   uint8_t type;
@@ -43,7 +43,7 @@ class ScanCallbacks : public NimBLEScanCallbacks {
 };
 static ScanCallbacks scanCallbacks;
 
-// ------------------------------------------------------------ mémorisation
+// ------------------------------------------------------------------ storage
 static void save() {
   prefs.begin("bridge", false);
   prefs.clear();
@@ -63,14 +63,14 @@ static void load() {
     String name = prefs.getString(("n" + String(i)).c_str(), "");
     if (mac.length() == 17) {
       slots[nSlots].bulb = new LeproBulb(mac.c_str());
-      slots[nSlots].name = name.length() ? name : "Ampoule " + String(i + 1);
+      slots[nSlots].name = name.length() ? name : "Bulb " + String(i + 1);
       nSlots++;
     }
   }
   prefs.end();
 }
 
-// --------------------------------------------------------------- accès
+// ------------------------------------------------------------------- access
 int count() { return nSlots; }
 Slot& at(int i) { return slots[i]; }
 
@@ -90,8 +90,8 @@ bool add(const String& macIn, const String& name) {
   Slot& s = slots[nSlots];
   s = Slot();
   s.bulb = new LeproBulb(mac.c_str());
-  s.name = name.length() ? cleanName(name) : "Ampoule " + String(nSlots + 1);
-  // Si on vient de la voir au scan, on connaît déjà son adresse.
+  s.name = name.length() ? cleanName(name) : "Bulb " + String(nSlots + 1);
+  // If the scan just saw it, its address is already known.
   for (auto& f : found)
     if (f.mac == mac) {
       s.addr = NimBLEAddress(std::string(mac.c_str()), f.addrType);
@@ -107,7 +107,7 @@ bool add(const String& macIn, const String& name) {
 bool remove(const String& mac) {
   int i = find(mac);
   if (i < 0) return false;
-  delete slots[i].bulb;  // ferme la connexion
+  delete slots[i].bulb;  // closes the connection
   for (int j = i; j < nSlots - 1; j++) slots[j] = slots[j + 1];
   nSlots--;
   slots[nSlots] = Slot();
@@ -128,7 +128,7 @@ void identify(int i) {
   if (i < 0 || i >= nSlots || !slots[i].bulb->ready()) return;
   Slot& s = slots[i];
   s.blinkRestore = s.bulb->state().on;
-  s.blinkSteps = 6;  // éteint / allumé trois fois
+  s.blinkSteps = 6;  // off / on three times
   s.blinkAt = 0;
 }
 
@@ -163,7 +163,7 @@ void toggleAll() {
 }
 
 void nextColourAll() {
-  static const int hues[] = {0, 120, 240, -1};  // rouge, vert, bleu, blanc
+  static const int hues[] = {0, 120, 240, -1};  // red, green, blue, white
   static int idx = 0;
   idx = (idx + 1) % 4;
   for (int i = 0; i < nSlots; i++) {
@@ -174,15 +174,15 @@ void nextColourAll() {
   }
 }
 
-// ----------------------------------------------------------------- boucle
+// --------------------------------------------------------------------- loop
 void begin() {
   seenQueue = xQueueCreate(16, sizeof(Seen));
   load();
   NimBLEScan* scan = NimBLEDevice::getScan();
-  scan->setScanCallbacks(&scanCallbacks, true);  // true : chaque annonce
+  scan->setScanCallbacks(&scanCallbacks, true);  // true: every advertisement
   scan->setActiveScan(true);
   scan->setInterval(100);
-  scan->setWindow(60);  // laisse du temps radio au Wi-Fi
+  scan->setWindow(60);  // leaves radio time for the Wi-Fi
   if (nSlots == 0) startDiscovery(60000);
 }
 
@@ -214,7 +214,7 @@ static void runBlink(Slot& s) {
   if (!s.blinkSteps || millis() - s.blinkAt < BLINK_MS) return;
   s.blinkAt = millis();
   s.blinkSteps--;
-  // Pas pair = éteint, impair = allumé ; à la fin on remet l'état d'avant.
+  // Even step = off, odd = on; at the end, restore the previous state.
   bool on = s.blinkSteps == 0 ? s.blinkRestore : (s.blinkSteps % 2 == 1);
   s.bulb->setPower(on);
 }
@@ -229,7 +229,7 @@ void loop() {
     s.bulb->poll();
     runBlink(s);
     if (s.bulb->link() != LeproBulb::Link::Offline) continue;
-    needScan = true;  // il manque quelqu'un : on écoute les annonces
+    needScan = true;  // a bulb is missing: listen to advertisements
     if (!toConnect && s.addrKnown && millis() - s.lastSeen < SEEN_FRESH_MS &&
         (int32_t)(millis() - s.nextTry) >= 0)
       toConnect = &s;
@@ -237,8 +237,8 @@ void loop() {
 
   NimBLEScan* scan = NimBLEDevice::getScan();
   if (toConnect) {
-    // Le contrôleur Bluetooth du C3 ne sait pas scanner et se connecter en
-    // même temps : on coupe le scan le temps de la connexion.
+    // The C3 Bluetooth controller cannot scan and connect at the same time:
+    // stop the scan while connecting.
     if (scan->isScanning()) scan->stop();
     if (!toConnect->bulb->connect(toConnect->addr))
       toConnect->nextTry = millis() + RETRY_MS;
@@ -251,12 +251,12 @@ void loop() {
 }  // namespace bridge
 
 String cleanName(const String& in) {
-  // 32 octets max, sans couper un caractère accentué (UTF-8) en deux.
+  // 32 bytes max, without cutting a multi-byte (UTF-8) character in half.
   String out;
   for (size_t i = 0; i < in.length(); i++) {
     uint8_t c = in[i];
     if (c == '"' || c == '\\' || c < 0x20) continue;
-    if ((c & 0xC0) == 0x80) continue;  // octet de suite orphelin
+    if ((c & 0xC0) == 0x80) continue;  // stray continuation byte
     size_t seqLen = c < 0x80 ? 1 : c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : 2;
     if (out.length() + seqLen > 32 || i + seqLen > in.length()) break;
     out += in.substring(i, i + seqLen);

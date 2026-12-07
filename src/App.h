@@ -1,4 +1,4 @@
-// Déclarations partagées entre les modules du pont.
+// Declarations shared by the modules of the bridge.
 #pragma once
 #include <Arduino.h>
 #include <LeproBulb.h>
@@ -7,27 +7,27 @@
 
 #define APP_VERSION "0.2.0"
 
-// ---------------------------------------------------------------- ampoules
+// ------------------------------------------------------------------- bulbs
 namespace bridge {
 
-// Le C3 garde une connexion ouverte par ampoule : sa pile Bluetooth en
-// accepte 3 (CONFIG_BT_NIMBLE_MAX_CONNECTIONS).
+// The C3 keeps one connection open per bulb: its Bluetooth stack accepts 3
+// (CONFIG_BT_NIMBLE_MAX_CONNECTIONS).
 constexpr int MAX_BULBS = 3;
 
 struct Slot {
   LeproBulb* bulb;
   String name;
-  NimBLEAddress addr;      // vue au dernier scan
+  NimBLEAddress addr;      // seen in the last scan
   bool addrKnown = false;
   int rssi = 0;
-  uint32_t lastSeen = 0;   // millis() de la dernière annonce reçue
-  uint32_t nextTry = 0;    // prochaine tentative de connexion
-  uint8_t blinkSteps = 0;  // > 0 pendant « Identifier »
+  uint32_t lastSeen = 0;   // millis() of the last advertisement received
+  uint32_t nextTry = 0;    // next connection attempt
+  uint8_t blinkSteps = 0;  // > 0 while "Blink" runs
   bool blinkRestore = false;
   uint32_t blinkAt = 0;
 };
 
-struct Found {  // ampoule à proximité, pas encore ajoutée
+struct Found {  // bulb nearby, not added yet
   String mac;
   uint8_t addrType;
   int rssi;
@@ -39,7 +39,7 @@ void loop();
 
 int count();
 Slot& at(int i);
-int find(const String& mac);  // -1 si absente
+int find(const String& mac);  // -1 if absent
 
 bool add(const String& mac, const String& name);
 bool remove(const String& mac);
@@ -48,7 +48,7 @@ void identify(int i);
 
 void startDiscovery(uint32_t ms = 20000);
 bool discovering();
-std::vector<Found> nearby();  // annonces récentes, non ajoutées
+std::vector<Found> nearby();  // recent advertisements, not added
 
 void toggleAll();
 void nextColourAll();
@@ -56,31 +56,31 @@ const char* linkName(const Slot& s);  // "offline" | "connecting" | "ready"
 
 }  // namespace bridge
 
-// ------------------------------------------------------------------ réseau
+// ----------------------------------------------------------------- network
 namespace net {
 void begin();
 void loop();
-bool isAP();             // true : réseau de configuration ouvert
-bool connected();        // true : connecté au Wi-Fi de la maison
-String ssid();           // réseau rejoint (ou créé)
+bool isAP();             // true: setup network open
+bool connected();        // true: connected to the home Wi-Fi
+String ssid();           // network joined (or created)
 String ip();
-const char* hostname();  // « lepro » : http://lepro.local
-String setupPassword();  // mot de passe du réseau de configuration
-void startSetup();       // ouvrir le réseau de configuration
-bool saveWifi(const String& ssid, const String& pass);  // puis redémarre
+const char* hostname();  // "lepro": http://lepro.local
+String setupPassword();  // password of the setup network
+void startSetup();       // open the setup network
+bool saveWifi(const String& ssid, const String& pass);  // then restarts
 void forgetWifi();
 }  // namespace net
 
-// ------------------------------------------------------------- page et API
+// ------------------------------------------------------------ page and API
 namespace web {
 void begin();
 void loop();
 }  // namespace web
 
-// ---------------------------------------------------------- console série
+// ---------------------------------------------------------- serial console
 namespace console {
 void loop();
 }  // namespace console
 
-// Nettoie un nom saisi par l'utilisateur (pas de guillemets, 32 octets max, UTF-8 préservé).
+// Cleans a name typed by the user (no quotes, 32 bytes max, UTF-8 kept whole).
 String cleanName(const String& in);

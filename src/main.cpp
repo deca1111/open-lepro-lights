@@ -1,16 +1,16 @@
-// Pont Lepro : pilote des ampoules Lepro en Bluetooth depuis un ESP32-C3,
-// sans l'app ni le cloud Lepro. Page web sur http://lepro.local
+// Lepro bridge: controls Lepro bulbs over Bluetooth from an ESP32-C3,
+// without the Lepro app or cloud. Web page at http://lepro.local
 //
-//   Bouton BOOT, appui court : tout allumer / tout éteindre
-//   Bouton BOOT, appui long  : couleur suivante sur toutes les ampoules
-//   Bouton BOOT, 5 secondes  : ouvrir le réseau de configuration Wi-Fi
-//   LED bleue : fixe = toutes les ampoules connectées, clignote = recherche,
-//               clignote vite = réseau de configuration ouvert
+//   BOOT button, short press: all on / all off
+//   BOOT button, long press:  next colour on all bulbs
+//   BOOT button, 5 seconds:   open the Wi-Fi setup network
+//   Blue LED: steady = all bulbs connected, blinking = connecting,
+//             fast blinking = setup network open
 
 #include "App.h"
 
-static constexpr int PIN_LED = 8;  // LED de la carte, allumée à l'état BAS
-static constexpr int PIN_BTN = 9;  // bouton BOOT, BAS quand on appuie
+static constexpr int PIN_LED = 8;  // board LED, lit when LOW
+static constexpr int PIN_BTN = 9;  // BOOT button, LOW when pressed
 static constexpr uint32_t LONG_PRESS_MS = 600;
 static constexpr uint32_t SETUP_PRESS_MS = 5000;
 
@@ -24,10 +24,10 @@ static void pollButton() {
     setupDone = false;
   }
   if (down && !setupDone && now - downAt >= SETUP_PRESS_MS) {
-    setupDone = true;  // pas d'autre action au relâchement
+    setupDone = true;  // no other action on release
     net::startSetup();
   }
-  if (!down && wasDown && !setupDone && now - downAt > 30) {  // anti-rebond
+  if (!down && wasDown && !setupDone && now - downAt > 30) {  // debounce
     if (now - downAt >= LONG_PRESS_MS) bridge::nextColourAll();
     else bridge::toggleAll();
   }
@@ -51,9 +51,8 @@ void setup() {
   Serial.begin(115200);
   for (uint32_t t0 = millis(); !Serial && millis() - t0 < 2000;) delay(10);
 
-  Serial.printf("\n=== Pont Lepro v%s ===\n", APP_VERSION);
-  Serial.printf("Auto-test du chiffrement : %s\n",
-                lepro::selfTest() ? "OK" : "ÉCHEC");
+  Serial.printf("\n=== Lepro bridge v%s ===\n", APP_VERSION);
+  Serial.printf("Crypto self-test: %s\n", lepro::selfTest() ? "OK" : "FAILED");
 
   net::begin();
   NimBLEDevice::init("");
@@ -61,7 +60,7 @@ void setup() {
   LeproBulb::log = &Serial;
   bridge::begin();
   web::begin();
-  Serial.println("Prêt. Tape help pour les commandes.");
+  Serial.println("Ready. Type help for the commands.");
 }
 
 void loop() {

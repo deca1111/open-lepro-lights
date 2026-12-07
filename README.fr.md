@@ -21,7 +21,8 @@ pilote les ampoules entièrement sur votre réseau local.
 
 - Jusqu'à **3 ampoules** par pont, trouvées par une recherche Bluetooth et
   ajoutées depuis la page.
-- Page web pour téléphone et ordinateur : interrupteur, luminosité, blanc
+- Page web pour téléphone et ordinateur, en français ou en anglais :
+  interrupteur, luminosité, blanc
   chaud ou froid, roue de couleur et couleurs prêtes, « tout allumer / tout
   éteindre », renommer, faire clignoter pour repérer une ampoule.
 - Fonctionne sur votre Wi-Fi à l'adresse **http://lepro.local**, ou sur son
@@ -81,6 +82,9 @@ git.
 
 Pour changer de Wi-Fi plus tard, restez appuyé **5 secondes sur BOOT** : le
 réseau de configuration se rouvre (la LED clignote vite).
+
+> La page suit la langue du téléphone (français ou anglais). Ajoutez
+> `?lang=fr` ou `?lang=en` à l'adresse pour en forcer une.
 
 ## Bouton et LED de la carte
 
@@ -150,7 +154,6 @@ d'autres projets ESP32 (un interrupteur mural, par exemple).
   Maison fonctionnerait alors via le pont HomeKit de Home Assistant.
 - Boutons muraux sur pile qui parlent au pont (ESP-NOW).
 - HomeKit directement sur le pont.
-- Interface en anglais.
 
 ## Dépannage
 
@@ -172,7 +175,7 @@ Les tickets et pull requests sont les bienvenus, en particulier :
 - des retours sur d'autres modèles Lepro (modèle, firmware, ça marche ?) ;
 - des captures Bluetooth des fonctions pas encore couvertes (scènes, mode
   musique) ;
-- des traductions de la page web.
+- des traductions de la page web dans d'autres langues.
 
 ## Avertissement
 

@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#121216">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Lumières</title>
+<title>Lights</title>
 <style>
 :root{--bg:#121216;--card:#1b1b21;--line:#2a2a33;--txt:#ececf1;--mut:#8d8d9a;--acc:#ffd166;--bad:#ff6b6b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;
  padding:max(14px,env(safe-area-inset-top)) 14px max(28px,env(safe-area-inset-bottom))}
-/* Largeur calée sur le nombre d'ampoules (--cols, posé par le script) :
-   sur ordinateur, une seule ampoule donne une colonne centrée. */
+/* Width follows the number of bulbs (--cols, set by the script):
+   on a desktop, a single bulb gives one centred column. */
 main{max-width:calc(var(--cols,1)*420px + (var(--cols,1) - 1)*14px);margin:0 auto}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 4px 16px}
 h1{font-size:24px;margin:0;letter-spacing:-.01em}
@@ -75,22 +75,22 @@ details summary::-webkit-details-marker{display:none}
 <body>
 <main>
  <header>
-  <h1>Lumières</h1>
-  <button id="allBtn" class="ghost">Tout éteindre</button>
+  <h1 data-t="title"></h1>
+  <button id="allBtn" class="ghost"></button>
  </header>
  <div id="banner"></div>
  <div id="cards" class="grid"></div>
 
  <details id="setup">
-  <summary><h2>Réglages ▾</h2></summary>
+  <summary><h2><span data-t="settings"></span> ▾</h2></summary>
 
-  <h2>Mes ampoules</h2>
+  <h2 data-t="myBulbs"></h2>
   <div id="mine" class="list"></div>
 
-  <h2>Ampoules à proximité</h2>
+  <h2 data-t="nearby"></h2>
   <div class="list">
-   <div class="item"><span class="grow"><small id="scanTxt">Allume tes ampoules Lepro pour les voir apparaître.</small></span>
-    <button id="scanBtn">Rechercher</button></div>
+   <div class="item"><span class="grow"><small id="scanTxt"></small></span>
+    <button id="scanBtn" data-t="search"></button></div>
    <div id="found"></div>
   </div>
 
@@ -98,17 +98,70 @@ details summary::-webkit-details-marker{display:none}
   <div class="list">
    <div class="item"><span class="grow" id="netTxt"></span></div>
    <form id="wifiForm">
-    <input type="text" id="ssid" placeholder="Nom du réseau Wi-Fi (2,4 GHz)" autocomplete="off" autocapitalize="off">
-    <input type="password" id="pass" placeholder="Mot de passe">
-    <button class="pri">Enregistrer</button>
+    <input type="text" id="ssid" data-ph="ssid" autocomplete="off" autocapitalize="off">
+    <input type="password" id="pass" data-ph="password">
+    <button class="pri" data-t="save"></button>
    </form>
   </div>
  </details>
 
- <footer><span id="ver"></span><span>Pilotage local, sans cloud</span></footer>
+ <footer><span id="ver"></span><span data-t="tagline"></span></footer>
 </main>
 
 <script>
+// ---------- texts: English by default, French if the browser is in French
+const TEXTS = {
+  en: {
+    title: 'Lights', settings: 'Settings', myBulbs: 'My bulbs', nearby: 'Nearby bulbs',
+    search: 'Search', save: 'Save', ssid: 'Wi-Fi network name (2.4 GHz)', password: 'Password',
+    tagline: 'Local control, no cloud', version: 'Lepro bridge v',
+    allOn: 'All on', allOff: 'All off', white: 'White', colour: 'Colour', off: 'Off',
+    warm: 'Warm', neutral: 'Neutral', cool: 'Cool', hue: 'hue',
+    connecting: 'Connecting…', offline: 'Out of range or switched off at the wall',
+    bulb: 'Bulb', rename: 'Rename', blink: 'Blink', remove: 'Remove',
+    confirmRemove: n => `Remove “${n}”?`, noBulb: 'No bulbs yet.',
+    add: 'Add', full: n => `Maximum reached (${n} bulbs per bridge).`, searching: 'Searching…',
+    foundHint: 'More bars = closer. Close the Lepro app before adding.',
+    noneFound: 'Switch your Lepro bulbs on to see them here.',
+    apInfo: n => `The bridge opened its own network “${n}”. Enter your Wi-Fi to join it:`,
+    connectedTo: (n, ip) => `Connected to “${n}” · ${ip} · `,
+    changeWifi: 'To change Wi-Fi: hold the BOOT button of the bridge for 5 s, then join its setup network.',
+    emptyCards: 'No bulbs added. Open the settings below to add one.',
+    apBanner: 'The bridge is not on your Wi-Fi yet: enter it in the settings.',
+    saved: n => `Saved. The bridge restarts and joins “${n}”. Reconnect your phone to this Wi-Fi, then open <b>http://lepro.local</b>.`,
+    invalid: 'Invalid name or password',
+  },
+  fr: {
+    title: 'Lumières', settings: 'Réglages', myBulbs: 'Mes ampoules', nearby: 'Ampoules à proximité',
+    search: 'Rechercher', save: 'Enregistrer', ssid: 'Nom du réseau Wi-Fi (2,4 GHz)', password: 'Mot de passe',
+    tagline: 'Pilotage local, sans cloud', version: 'Pont Lepro v',
+    allOn: 'Tout allumer', allOff: 'Tout éteindre', white: 'Blanc', colour: 'Couleur', off: 'Éteinte',
+    warm: 'Chaud', neutral: 'Neutre', cool: 'Froid', hue: 'teinte',
+    connecting: 'Connexion…', offline: 'Hors de portée ou éteinte au mur',
+    bulb: 'Ampoule', rename: 'Renommer', blink: 'Faire clignoter', remove: 'Retirer',
+    confirmRemove: n => `Retirer « ${n} » ?`, noBulb: 'Aucune ampoule pour l’instant.',
+    add: 'Ajouter', full: n => `Maximum atteint (${n} ampoules par pont).`, searching: 'Recherche en cours…',
+    foundHint: 'Plus de barres = plus proche. Ferme l’app Lepro avant d’ajouter.',
+    noneFound: 'Allume tes ampoules Lepro pour les voir apparaître.',
+    apInfo: n => `Le pont a créé son propre réseau « ${n} ». Indique ton Wi-Fi pour le rejoindre :`,
+    connectedTo: (n, ip) => `Connecté à « ${n} » · ${ip} · `,
+    changeWifi: 'Pour changer de Wi-Fi : reste appuyé 5 s sur le bouton BOOT du pont, puis connecte-toi à son réseau de configuration.',
+    emptyCards: 'Aucune ampoule ajoutée. Ouvre les réglages ci-dessous pour en ajouter.',
+    apBanner: 'Le pont n’est pas encore sur ton Wi-Fi : renseigne-le dans les réglages.',
+    saved: n => `Enregistré. Le pont redémarre et rejoint « ${n} ». Reconnecte ton téléphone à ce Wi-Fi puis ouvre <b>http://lepro.local</b>.`,
+    invalid: 'Nom ou mot de passe invalide',
+  },
+};
+// ?lang=en or ?lang=fr in the address forces a language.
+const LANG = new URLSearchParams(location.search).get('lang') in TEXTS
+  ? new URLSearchParams(location.search).get('lang')
+  : (navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+const T = TEXTS[LANG];
+document.documentElement.lang = LANG;
+document.title = T.title;
+document.querySelectorAll('[data-t]').forEach(e => e.textContent = T[e.dataset.t]);
+document.querySelectorAll('[data-ph]').forEach(e => e.placeholder = T[e.dataset.ph]);
+
 const $ = s => document.querySelector(s);
 const H = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -116,23 +169,23 @@ const H = (tag, attrs = {}, ...kids) => {
   for (const k of kids) e.append(k);
   return e;
 };
-// L'en-tête X-Lepro prouve au pont que la demande vient de sa propre page.
+// The X-Lepro header proves to the bridge that the request comes from its own page.
 const post = (path, data) => fetch(path, {method: 'POST', headers: {'X-Lepro': '1'}, body: new URLSearchParams(data)})
   .then(r => r.ok ? r.json() : Promise.reject(r.status));
 
 let S = {bulbs: [], found: [], net: {}};
-const L = {};     // état local de chaque ampoule (ce que l'utilisateur voit)
-const UI = {};    // éléments de chaque carte
+const L = {};     // local state of each bulb (what the user sees)
+const UI = {};    // elements of each card
 const PRESETS = [[0,'#ff3b30'],[28,'#ff9500'],[52,'#ffd60a'],[120,'#34c759'],
                  [180,'#32d2f0'],[225,'#0a60ff'],[275,'#af52de'],[320,'#ff2d92']];
-const WHITES = [['Chaud',0,'#ffc98a'],['Neutre',500,'#fff3df'],['Froid',1000,'#d8e7ff']];
+const WHITES = [[T.warm,0,'#ffc98a'],[T.neutral,500,'#fff3df'],[T.cool,1000,'#d8e7ff']];
 
-// ---------- couleurs d'aperçu
+// ---------- preview colours
 function hsv(h, s, v) {
   const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
   return `rgb(${[5,3,1].map(n => Math.round(f(n) * 255)).join(',')})`;
 }
-function whiteRGB(t) {  // 0 chaud -> 1000 froid
+function whiteRGB(t) {  // 0 warm -> 1000 cool
   const a = [255,170,90], b = [255,250,240], c = [200,220,255], x = t / 1000;
   const m = x < .5 ? a.map((v,i) => v + (b[i]-v) * x * 2) : b.map((v,i) => v + (c[i]-v) * (x-.5) * 2);
   return `rgb(${m.map(Math.round).join(',')})`;
@@ -143,7 +196,7 @@ function preview(st) {
   return [c, `0 0 24px ${c}`];
 }
 
-// ---------- envoi (limité pendant qu'on glisse un curseur)
+// ---------- sending (throttled while a slider is being dragged)
 const pending = {}, timers = {}, lastSent = {};
 function send(mac, data) {
   L[mac].t = Date.now();
@@ -162,7 +215,7 @@ function sendMode(mac) {
   else send(mac, {mode: 'white', bright: st.bright, temp: st.temp});
 }
 
-// ---------- carte d'une ampoule
+// ---------- one card per bulb
 function makeCard(b) {
   const mac = b.mac;
   const u = UI[mac] = {};
@@ -180,8 +233,8 @@ function makeCard(b) {
     st.on = true; sendMode(mac); paint(mac);
   };
 
-  u.segW = H('button', {onclick: () => { L[mac].mode = 'white'; L[mac].on = true; sendMode(mac); paint(mac); }}, 'Blanc');
-  u.segC = H('button', {onclick: () => { L[mac].mode = 'colour'; L[mac].on = true; sendMode(mac); paint(mac); }}, 'Couleur');
+  u.segW = H('button', {onclick: () => { L[mac].mode = 'white'; L[mac].on = true; sendMode(mac); paint(mac); }}, T.white);
+  u.segC = H('button', {onclick: () => { L[mac].mode = 'colour'; L[mac].on = true; sendMode(mac); paint(mac); }}, T.colour);
 
   u.tp = H('input', {type: 'range', min: 0, max: 1000, class: 'warm'});
   u.tp.oninput = () => { L[mac].temp = +u.tp.value; L[mac].on = true; sendMode(mac); paint(mac); };
@@ -202,7 +255,7 @@ function makeCard(b) {
   u.wheel.onpointerdown = e => { u.wheel.setPointerCapture(e.pointerId); pick(e); };
   u.wheel.onpointermove = e => { if (e.buttons) pick(e); };
   const chips = H('div', {class: 'chips'}, ...PRESETS.map(([h, c]) => H('button', {
-    style: `background:${c}`, 'aria-label': `teinte ${h}`,
+    style: `background:${c}`, 'aria-label': `${T.hue} ${h}`,
     onclick: () => { Object.assign(L[mac], {mode: 'colour', h, s: 1000, on: true}); sendMode(mac); paint(mac); }})));
   u.pC = H('div', {class: 'ctl', style: 'margin:0'}, u.wheel, chips);
 
@@ -214,14 +267,14 @@ function makeCard(b) {
   $('#cards').append(u.card);
 }
 
-const LINK = {ready: '', connecting: 'Connexion…', offline: 'Hors de portée ou éteinte au mur'};
+const LINK = {ready: '', connecting: T.connecting, offline: T.offline};
 function paint(mac) {
   const st = L[mac], u = UI[mac], b = S.bulbs.find(x => x.mac === mac) || {};
   const [bg, glow] = preview(st);
   u.dot.style.background = bg; u.dot.style.boxShadow = glow;
   u.name.textContent = b.name || mac;
   u.sub.textContent = LINK[b.link] ||
-    (st.on ? (st.mode === 'colour' ? 'Couleur' : 'Blanc') + ' · ' + Math.round((st.mode === 'colour' ? st.v : st.bright) / 10) + ' %' : 'Éteinte');
+    (st.on ? (st.mode === 'colour' ? T.colour : T.white) + ' · ' + Math.round((st.mode === 'colour' ? st.v : st.bright) / 10) + ' %' : T.off);
   u.card.classList.toggle('offline', b.link !== 'ready');
   u.sw.checked = st.on;
   const br = Math.round((st.mode === 'colour' ? st.v : st.bright) / 10);
@@ -238,7 +291,7 @@ function paint(mac) {
   u.knob.style.background = hsv(st.h, st.s / 1000, 1);
 }
 
-// ---------- réglages
+// ---------- settings
 const bars = rssi => H('span', {class: 'bars', title: rssi + ' dBm'},
   ...[-85, -72, -60].map((t, i) => H('i', {class: rssi >= t ? 'on' : '', style: `height:${5 + i * 4}px`})));
 let mineKey = '', foundKey = '';
@@ -249,34 +302,36 @@ function renderSetup() {
     $('#mine').replaceChildren(...(S.bulbs.length ? S.bulbs.map(b => {
       const inp = H('input', {type: 'text', value: b.name, maxlength: 32});
       return H('div', {class: 'item'}, inp,
-        H('button', {onclick: () => post('/api/rename', {mac: b.mac, name: inp.value}).then(refresh)}, 'Renommer'),
-        H('button', {onclick: () => post('/api/identify', {mac: b.mac})}, 'Faire clignoter'),
-        H('button', {class: 'ghost', onclick: () => confirm(`Retirer « ${b.name} » ?`) && post('/api/remove', {mac: b.mac}).then(refresh)}, 'Retirer'),
+        H('button', {onclick: () => post('/api/rename', {mac: b.mac, name: inp.value}).then(refresh)}, T.rename),
+        H('button', {onclick: () => post('/api/identify', {mac: b.mac})}, T.blink),
+        H('button', {class: 'ghost', onclick: () => confirm(T.confirmRemove(b.name)) && post('/api/remove', {mac: b.mac}).then(refresh)}, T.remove),
         H('div', {class: 'mac', style: 'width:100%'}, b.mac));
-    }) : [H('div', {class: 'item'}, H('small', {}, 'Aucune ampoule pour l’instant.'))]));
+    }) : [H('div', {class: 'item'}, H('small', {}, T.noBulb))]));
   }
   const full = S.bulbs.length >= S.max;
   const fk = S.found.map(f => f.mac + Math.round(f.rssi / 6)).join() + full;
   if (fk !== foundKey) {
     foundKey = fk;
     $('#found').replaceChildren(...S.found.map(f => {
-      const add = H('button', {class: 'pri', onclick: () => post('/api/add', {mac: f.mac}).then(refresh)}, 'Ajouter');
+      const add = H('button', {class: 'pri', onclick: () =>
+        post('/api/add', {mac: f.mac, name: `${T.bulb} ${S.bulbs.length + 1}`}).then(refresh)}, T.add);
       add.disabled = full;
       return H('div', {class: 'item'}, H('span', {class: 'grow'}, bars(f.rssi), H('span', {class: 'mac'}, f.mac)), add);
     }));
   }
-  $('#scanTxt').textContent = full ? `Maximum atteint (${S.max} ampoules par pont).`
-    : S.disc ? 'Recherche en cours…' : S.found.length ? 'Plus fort = plus proche. Ferme l’app Lepro avant d’ajouter.' : 'Allume tes ampoules Lepro pour les voir apparaître.';
+  $('#scanTxt').textContent = full ? T.full(S.max)
+    : S.disc ? T.searching : S.found.length ? T.foundHint : T.noneFound;
   $('#scanBtn').disabled = S.disc;
   $('#netTxt').innerHTML = '';
   $('#netTxt').append(S.net.ap
-    ? H('span', {}, `Le pont a créé son propre réseau « ${S.net.ssid} ». Indique ton Wi-Fi pour le rejoindre :`)
-    : H('span', {}, `Connecté à « ${S.net.ssid} » · ${S.net.ip} · `, H('a', {href: 'http://lepro.local', style: 'color:var(--acc)'}, 'lepro.local'),
-        H('br'), H('small', {}, 'Pour changer de Wi-Fi : reste appuyé 5 s sur le bouton BOOT du pont, puis connecte-toi à son réseau de configuration.')));
+    ? H('span', {}, T.apInfo(S.net.ssid))
+    : H('span', {}, T.connectedTo(S.net.ssid, S.net.ip), H('a', {href: 'http://lepro.local', style: 'color:var(--acc)'}, 'lepro.local'),
+        H('br'), H('small', {}, T.changeWifi)));
   $('#wifiForm').hidden = !S.net.ap;
 }
 
-// ---------- synchronisation
+// ---------- sync with the bridge
+let anyOn = false;
 async function refresh() {
   try { S = await (await fetch('/api/state')).json(); } catch { return; }
   for (const b of S.bulbs) {
@@ -288,33 +343,31 @@ async function refresh() {
   for (const mac of Object.keys(UI)) if (!S.bulbs.some(b => b.mac === mac)) {
     UI[mac].card.remove(); delete UI[mac]; delete L[mac];
   }
-  if (!S.bulbs.length) $('#cards').replaceChildren(H('div', {class: 'card empty'},
-    'Aucune ampoule ajoutée. Ouvre les réglages ci-dessous pour en ajouter.'));
+  if (!S.bulbs.length) $('#cards').replaceChildren(H('div', {class: 'card empty'}, T.emptyCards));
   else $('#cards').querySelector('.empty')?.remove();
   if (!S.bulbs.length || S.net.ap) $('#setup').open = true;
-  $('#banner').replaceChildren(...(S.net.ap ? [H('div', {class: 'banner'},
-    'Le pont n’est pas encore sur ton Wi-Fi : renseigne-le dans les réglages.')] : []));
-  const anyOn = S.bulbs.some(b => b.link === 'ready' && L[b.mac].on);
-  $('#allBtn').textContent = anyOn ? 'Tout éteindre' : 'Tout allumer';
+  $('#banner').replaceChildren(...(S.net.ap ? [H('div', {class: 'banner'}, T.apBanner)] : []));
+  anyOn = S.bulbs.some(b => b.link === 'ready' && L[b.mac].on);
+  $('#allBtn').textContent = anyOn ? T.allOff : T.allOn;
   $('#allBtn').style.visibility = S.bulbs.length ? '' : 'hidden';
-  $('#ver').textContent = 'Pont Lepro v' + S.v;
+  $('#ver').textContent = T.version + S.v;
   document.documentElement.style.setProperty('--cols', Math.min(3, Math.max(1, S.bulbs.length)));
   renderSetup();
 }
 
 $('#allBtn').onclick = () => {
-  const on = $('#allBtn').textContent === 'Tout allumer';
+  const on = !anyOn;
   for (const b of S.bulbs) if (b.link === 'ready') { L[b.mac].on = on; send(b.mac, {on: on ? 1 : 0}); paint(b.mac); }
   refresh();
 };
 $('#scanBtn').onclick = () => post('/api/scan', {}).then(refresh);
 $('#wifiForm').onsubmit = e => {
   e.preventDefault();
-  if (!$('#ssid').value) return;
-  post('/api/wifi', {ssid: $('#ssid').value, pass: $('#pass').value}).then(() => {
-    document.body.innerHTML = '<p style="padding:24px">Enregistré. Le pont redémarre et rejoint « ' +
-      $('#ssid').value.replace(/</g, '&lt;') + ' ». Reconnecte ton téléphone à ce Wi-Fi puis ouvre <b>http://lepro.local</b>.</p>';
-  }).catch(() => alert('Nom ou mot de passe invalide'));
+  const ssid = $('#ssid').value;
+  if (!ssid) return;
+  post('/api/wifi', {ssid, pass: $('#pass').value}).then(() => {
+    document.body.innerHTML = '<p style="padding:24px">' + T.saved(ssid.replace(/&/g, '&amp;').replace(/</g, '&lt;')) + '</p>';
+  }).catch(() => alert(T.invalid));
 };
 refresh();
 setInterval(refresh, 2000);
