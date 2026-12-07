@@ -1,0 +1,179 @@
+name: Firmware
+
+# Builds the ESP32-C3 bridge and makes a single "factory" image that can be
+# flashed at offset 0 (bootloader + partition table + boot_app0 + app).
+#
+# - every push / pull request on firmware/: build only, image kept as an artifact;
+# - a tag v*: also publishes a GitHub Release with the image, then deploys the
+#   browser installer (docs/install/) to GitHub Pages with that image;
+# - manual run: build, and redeploy the installer page if asked (it then uses
+#   the image of the latest release, never an unreleased build).
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "firmware/**"
+      - "docs/install/**"
+      - ".github/workflows/firmware.yml"
+      - ".github/scripts/**"
+  pull_request:
+    paths:
+      - "firmware/**"
+      - "docs/install/**"
+      - ".github/workflows/firmware.yml"
+      - ".github/scripts/**"
+  workflow_dispatch:
+    inputs:
+      deploy_pages:
+        description: "Redeploy the browser installer page (with the latest release's image)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: open-lepro-lights-esp32c3.bin
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+
+      - name: Read the firmware version
+        id: version
+        run: |
+          version=$(sed -n 's/^#define APP_VERSION "\(.*\)"/\1/p' firmware/src/App.h)
+          echo "APP_VERSION = $version"
+          test -n "$version"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF_NAME#v}" != "$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match APP_VERSION $version in firmware/src/App.h"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: pio run -d firmware -e esp32c3
+
+      # Offsets for the ESP32-C3 with the Arduino framework (same as
+      # `pio run -t upload`): the C3 bootloader sits at 0x0 (not 0x1000 as on
+      # the original ESP32), the partition table at 0x8000, boot_app0 at the
+      # otadata partition (0xe000 in huge_app.csv) and the app at 0x10000.
+      # Flash mode dio / 80 MHz / 4 MB, as PlatformIO writes it.
+      - name: Merge into one factory image
+        run: |
+          build=firmware/.pio/build/esp32c3
+          boot_app0=~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin
+          pio pkg exec -p tool-esptool -- esptool --chip esp32c3 merge-bin \
+            -o "$IMAGE" --flash-mode dio --flash-freq 80m --flash-size 4MB \
+            0x0     $build/bootloader.bin \
+            0x8000  $build/partitions.bin \
+            0xe000  $boot_app0 \
+            0x10000 $build/firmware.bin
+          ls -l "$IMAGE"
+          sha256sum "$IMAGE" | tee "$IMAGE.sha256"
+
+      - name: Check the image and the installer manifest
+        run: python .github/scripts/check_image.py "$IMAGE" docs/install/manifest.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ steps.version.outputs.version }}
+          path: |
+            ${{ env.IMAGE }}
+            ${{ env.IMAGE }}.sha256
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: firmware-${{ needs.build.outputs.version }}
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          asset="open-lepro-lights-esp32c3-$TAG.bin"
+          cp "$IMAGE" "$asset"
+          sed "s/$IMAGE/$asset/" "$IMAGE.sha256" > "$asset.sha256"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$asset" "$asset.sha256" --clobber
+          else
+            notes=".github/releases/$TAG.md"
+            if [ -f "$notes" ]; then
+              gh release create "$TAG" "$asset" "$asset.sha256" --title "$TAG" --notes-file "$notes" --verify-tag
+            else
+              gh release create "$TAG" "$asset" "$asset.sha256" --title "$TAG" --generate-notes --verify-tag
+            fi
+          fi
+
+  pages:
+    # After a release, or on request. Skipped release job = manual run.
+    needs: [build, release]
+    if: >-
+      always() && needs.build.result == 'success' &&
+      (needs.release.result == 'success' || needs.release.result == 'skipped') &&
+      (startsWith(github.ref, 'refs/tags/v') || inputs.deploy_pages)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+
+      # The page serves its own copy of the image: GitHub release downloads
+      # have no CORS headers, so the browser could not fetch them directly.
+      - name: Assemble the site with the latest release's image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --json tagName -q .tagName)
+          echo "Latest release: $tag"
+          mkdir -p site
+          cp -r docs/install/. site/
+          gh release download "$tag" -p "open-lepro-lights-esp32c3-$tag.bin" -O "site/$IMAGE"
+          python .github/scripts/check_image.py "site/$IMAGE" site/manifest.json --set-version "${tag#v}"
+          ls -l site
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -5,6 +5,9 @@ pour votre domotique.**
 
 [🇬🇧 English version](README.md)
 
+**[⚡ Installer depuis le navigateur](https://deca1111.github.io/open-lepro-lights/?lang=fr)** (Chrome ou Edge sur
+ordinateur) : branchez une ESP32-C3, cliquez sur Installer, c'est fini. Aucun outil à installer.
+
 Pilotez vos **ampoules connectées Lepro en Bluetooth** (testé sur la
 **Lepro B1**) depuis une **carte ESP32-C3 à 3 €**, **sans l'app Lepro et sans
 le cloud**. Le pont parle aux ampoules en Bluetooth basse consommation et
@@ -51,11 +54,21 @@ connexion ouverte avec chaque ampoule.
 
 - Une carte **ESP32-C3**. Développé sur une « ESP32-C3 Super Mini »
   (environ 3 €) ; toute ESP32-C3 devrait convenir.
-- Un câble USB et un ordinateur avec [PlatformIO](https://platformio.org/)
-  (extension VS Code ou ligne de commande).
+- Un câble USB de données et un ordinateur avec Chrome ou Edge (ou
+  [PlatformIO](https://platformio.org/) pour compiler depuis les sources).
 - Un Wi-Fi 2,4 GHz (l'ESP32-C3 ne gère pas le 5 GHz).
 
 ## Installation
+
+**Depuis le navigateur (le plus simple) :** ouvrez
+l'[installateur web](https://deca1111.github.io/open-lepro-lights/?lang=fr) dans Chrome ou Edge sur un ordinateur,
+branchez la carte et appuyez sur **Installer**. À la fin, choisissez
+**Logs & console** puis **Reset device** pour lire le mot de passe du réseau
+de configuration. Vous pouvez aussi télécharger l'image de la
+[dernière version](../../releases/latest) et la flasher à l'adresse 0 avec
+n'importe quel outil pour ESP32.
+
+**Depuis les sources**, avec [PlatformIO](https://platformio.org/) :
 
 ```sh
 git clone https://github.com/deca1111/open-lepro-lights.git

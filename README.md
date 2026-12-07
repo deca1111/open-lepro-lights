@@ -5,6 +5,9 @@ smart home.**
 
 [🇫🇷 Version française](README.fr.md)
 
+**[⚡ Install from your browser](https://deca1111.github.io/open-lepro-lights/)** (Chrome or Edge on a computer):
+plug in an ESP32-C3, click Install, done. No tools to install.
+
 Control **Lepro Bluetooth smart bulbs** (tested on the **Lepro B1**) from a
 **$3 ESP32-C3** board, **without the Lepro app and without the cloud**. The
 bridge talks to the bulbs over Bluetooth Low Energy and gives you a web page
@@ -49,11 +52,20 @@ keeps a connection open to each bulb.
 
 - An **ESP32-C3** board. Developed on an "ESP32-C3 Super Mini" (about $3);
   any ESP32-C3 should work.
-- A USB cable and a computer with [PlatformIO](https://platformio.org/)
-  (VS Code extension or command line).
+- A USB data cable and a computer with Chrome or Edge (or
+  [PlatformIO](https://platformio.org/) to build from source).
 - A 2.4 GHz Wi-Fi network (the ESP32-C3 cannot use 5 GHz).
 
 ## Install
+
+**From your browser (easiest):** open the [web installer](https://deca1111.github.io/open-lepro-lights/) in Chrome
+or Edge on a computer, plug in the board and press **Install**. When it is
+done, choose **Logs & console** then **Reset device** to read the setup
+network's password. You can also download the image from the
+[latest release](../../releases/latest) and flash it at offset 0 with any
+ESP32 flasher.
+
+**From source**, with [PlatformIO](https://platformio.org/):
 
 ```sh
 git clone https://github.com/deca1111/open-lepro-lights.git

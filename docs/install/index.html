@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#121216">
+<title>Install Open Lepro Lights</title>
+<meta name="description" content="Flash the Open Lepro Lights bridge onto an ESP32-C3 from your browser, then control your Lepro Bluetooth bulbs locally, without the app or the cloud.">
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+:root{--bg:#121216;--card:#1b1b21;--line:#2a2a33;--txt:#ececf1;--mut:#8d8d9a;--acc:#ffd166;--bad:#ff6b6b;
+ /* ESP Web Tools dialog colours */
+ --mdc-theme-primary:#ffd166;--mdc-theme-on-primary:#1a1a1a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;padding:28px 16px 40px}
+main{max-width:640px;margin:0 auto}
+a{color:var(--acc)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:28px;margin:0;letter-spacing:-.01em}
+h2{font-size:15px;color:var(--mut);font-weight:600;margin:28px 4px 10px;text-transform:uppercase;letter-spacing:.05em}
+.lead{color:var(--mut);margin:10px 0 22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+.install{text-align:center;padding:26px 20px}
+.install button{font:inherit;font-size:18px;font-weight:600;color:#1a1a1a;background:var(--acc);border:0;border-radius:12px;padding:12px 30px;cursor:pointer}
+.install button:active{transform:scale(.97)}
+.install .need{color:var(--mut);font-size:14px;margin:14px 0 0}
+.warn{color:var(--bad)}
+ol{margin:0;padding-left:22px}
+ol li{margin:0 0 10px}
+ol li:last-child{margin:0}
+code{background:#121216;border:1px solid var(--line);border-radius:6px;padding:1px 5px;font-size:14px}
+.lang{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:10px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+footer{color:var(--mut);font-size:14px;margin-top:30px;text-align:center}
+footer a{color:var(--mut)}
+/* One block per language: the page shows the one matching <html lang>. */
+html[lang=en] [lang=fr],html[lang=fr] [lang=en]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Open Lepro Lights</h1>
+    <button class="lang" id="lang" type="button"></button>
+  </header>
+
+  <p class="lead" lang="en">Control your Lepro Bluetooth bulbs (tested on the Lepro B1) from a $3
+    ESP32-C3 board: no app, no cloud. Install the bridge from this page, nothing else to set up.</p>
+  <p class="lead" lang="fr">Pilotez vos ampoules Lepro en Bluetooth (testé sur la Lepro B1) depuis une
+    carte ESP32-C3 à 3 € : sans app, sans cloud. Installez le pont depuis cette page, rien d'autre à préparer.</p>
+
+  <div class="card install">
+    <esp-web-install-button manifest="manifest.json">
+      <button slot="activate"><span lang="en">Install</span><span lang="fr">Installer</span></button>
+      <p slot="unsupported" class="warn">
+        <span lang="en">Your browser cannot talk to USB devices. Open this page in <b>Chrome or Edge on a computer</b>.</span>
+        <span lang="fr">Votre navigateur ne peut pas parler aux appareils USB. Ouvrez cette page dans <b>Chrome ou Edge sur un ordinateur</b>.</span>
+      </p>
+      <p slot="not-allowed" class="warn">
+        <span lang="en">This page must be opened over HTTPS.</span>
+        <span lang="fr">Cette page doit être ouverte en HTTPS.</span>
+      </p>
+    </esp-web-install-button>
+    <p class="need" lang="en">Chrome or Edge on a computer (Windows, macOS, Linux) · an ESP32-C3 board · a USB <b>data</b> cable<br>
+      Version <span class="ver">…</span> · <a href="https://github.com/deca1111/open-lepro-lights/releases/latest">release notes</a></p>
+    <p class="need" lang="fr">Chrome ou Edge sur un ordinateur (Windows, macOS, Linux) · une carte ESP32-C3 · un câble USB <b>de données</b><br>
+      Version <span class="ver">…</span> · <a href="https://github.com/deca1111/open-lepro-lights/releases/latest">notes de version</a> (en anglais)</p>
+  </div>
+
+  <h2 lang="en">Install</h2>
+  <h2 lang="fr">Installation</h2>
+  <div class="card" lang="en">
+    <ol>
+      <li>Plug the ESP32-C3 board into the computer and press <b>Install</b>. Pick the board in the list
+        (often “USB JTAG/serial debug unit”) and accept to erase it.
+        <br>Not in the list? Hold the <b>BOOT</b> button while plugging the board in, then try again.</li>
+      <li>When it is done, choose <b>Logs &amp; console</b>, then <b>Reset device</b>. The board prints its
+        setup network and its password, different for each board:
+        <br><code>Setup network: "lepro-XXXX", password …</code>
+        <br>Write the password down.</li>
+      <li>Join the <b>lepro-XXXX</b> Wi-Fi network with your phone. The setup page opens by itself
+        (otherwise go to <a href="http://192.168.4.1">http://192.168.4.1</a>). Enter your home Wi-Fi
+        (2.4 GHz) in <b>Settings → Wi-Fi</b>.</li>
+      <li>Back on your home Wi-Fi, open <a href="http://lepro.local">http://lepro.local</a>.
+        <b>Close the Lepro app</b> on every phone, then add your bulbs in <b>Settings</b>.</li>
+    </ol>
+  </div>
+  <div class="card" lang="fr">
+    <ol>
+      <li>Branchez la carte ESP32-C3 à l'ordinateur et appuyez sur <b>Installer</b>. Choisissez la carte dans
+        la liste (souvent « USB JTAG/serial debug unit ») et acceptez de l'effacer.
+        <br>Elle n'apparaît pas ? Maintenez le bouton <b>BOOT</b> en branchant la carte, puis recommencez.</li>
+      <li>À la fin, choisissez <b>Logs &amp; console</b>, puis <b>Reset device</b>. La carte affiche son réseau
+        de configuration et son mot de passe, différent pour chaque carte :
+        <br><code>Setup network: "lepro-XXXX", password …</code>
+        <br>Notez le mot de passe.</li>
+      <li>Connectez votre téléphone au réseau Wi-Fi <b>lepro-XXXX</b>. La page de configuration s'ouvre seule
+        (sinon allez sur <a href="http://192.168.4.1">http://192.168.4.1</a>). Entrez votre Wi-Fi
+        (2,4 GHz) dans <b>Réglages → Wi-Fi</b>.</li>
+      <li>De retour sur votre Wi-Fi, ouvrez <a href="http://lepro.local">http://lepro.local</a>.
+        <b>Fermez l'app Lepro</b> sur tous les téléphones, puis ajoutez vos ampoules dans <b>Réglages</b>.</li>
+    </ol>
+  </div>
+
+  <h2 lang="en">Good to know</h2>
+  <h2 lang="fr">À savoir</h2>
+  <div class="card" lang="en">
+    <ol>
+      <li>Tested on the <b>Lepro B1</b> (bulb firmware 2.0.23). Other Lepro Bluetooth bulbs probably work:
+        <a href="https://github.com/deca1111/open-lepro-lights/issues">please report</a>.</li>
+      <li>The Lepro app and the bridge cannot both be connected to a bulb: keep the app closed.</li>
+      <li>To move the bridge to another Wi-Fi, hold BOOT for 5 seconds: the setup network opens again.
+        The password is also shown by the <code>wifi</code> command in the console.</li>
+    </ol>
+  </div>
+  <div class="card" lang="fr">
+    <ol>
+      <li>Testé sur la <b>Lepro B1</b> (firmware 2.0.23). Les autres ampoules Lepro Bluetooth marchent
+        probablement : <a href="https://github.com/deca1111/open-lepro-lights/issues">dites-le-nous</a>.</li>
+      <li>L'app Lepro et le pont ne peuvent pas être connectés en même temps à une ampoule : gardez l'app fermée.</li>
+      <li>Pour changer de Wi-Fi, maintenez BOOT 5 secondes : le réseau de configuration se rouvre.
+        La commande <code>wifi</code> de la console affiche aussi le mot de passe.</li>
+    </ol>
+  </div>
+
+  <footer>
+    <span lang="en"><a href="https://github.com/deca1111/open-lepro-lights">Source code on GitHub</a> · MIT licence ·
+      not affiliated with Lepro</span>
+    <span lang="fr"><a href="https://github.com/deca1111/open-lepro-lights/blob/main/README.fr.md">Code source sur GitHub</a> ·
+      licence MIT · sans lien avec Lepro</span>
+  </footer>
+</main>
+<script>
+// Language: ?lang=en|fr, else the browser's language.
+const q = new URLSearchParams(location.search).get("lang");
+let lang = q === "fr" || q === "en" ? q : (navigator.language || "").toLowerCase().startsWith("fr") ? "fr" : "en";
+const btn = document.getElementById("lang");
+function setLang(l) {
+  lang = l;
+  document.documentElement.lang = l;
+  btn.textContent = l === "fr" ? "English" : "Français";
+  document.title = l === "fr" ? "Installer Open Lepro Lights" : "Install Open Lepro Lights";
+}
+btn.onclick = () => setLang(lang === "fr" ? "en" : "fr");
+setLang(lang);
+fetch("manifest.json").then(r => r.json()).then(m => {
+  for (const el of document.querySelectorAll(".ver")) el.textContent = m.version;
+}).catch(() => {});
+</script>
+</body>
+</html>
