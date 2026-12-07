@@ -15,7 +15,9 @@ work: please report them in the
 pip install lepro-ble
 ```
 
-Requires Python 3.13 or newer and a Bluetooth adapter.
+Requires Python 3.13 or newer and a Bluetooth adapter, on Linux or Windows.
+macOS is not supported: bleak only gives UUIDs there, and the bulb's keys
+are derived from its real MAC address.
 
 ## Example
 
@@ -26,6 +28,8 @@ from lepro_ble import LeproDevice
 
 async def main() -> None:
     ble_device = await BleakScanner.find_device_by_address("AA:BB:CC:DD:EE:FF")
+    if ble_device is None:
+        raise SystemExit("bulb not found (powered, in range?)")
     bulb = LeproDevice(ble_device)
     try:
         await bulb.turn_on()
@@ -33,14 +37,17 @@ async def main() -> None:
         await bulb.set_colour(120, 1000, 800) # hue 0..360, saturation, value 0..1000
         print(await bulb.update())            # read the real state of the bulb
     finally:
-        await bulb.stop()                     # always disconnect
+        await bulb.stop()                     # always disconnect (final)
 
 asyncio.run(main())
 ```
 
 The device connects on demand and disconnects by itself after 15 s without
 activity (`idle_disconnect=` in the constructor). Only one Bluetooth
-connection to a bulb works at a time: close the Lepro app first.
+connection to a bulb works at a time: close the Lepro app first. A bulb
+that cannot be reached raises `LeproConnectionError` after one bounded
+connection cycle (30 s at most), and the commands queued behind it fail at
+the same time. `stop()` is final: create a new `LeproDevice` to reconnect.
 
 ## Command line
 
@@ -60,8 +67,7 @@ the exchange.
 ## Protocol
 
 The frame format, encryption and commands are documented in
-[docs/PROTOCOL.md](../docs/PROTOCOL.md)
-([on GitHub](https://github.com/deca1111/open-lepro-lights/blob/main/docs/PROTOCOL.md)).
+[docs/PROTOCOL.md](https://github.com/deca1111/open-lepro-lights/blob/main/docs/PROTOCOL.md).
 
 ## Safety
 

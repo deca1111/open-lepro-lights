@@ -3,7 +3,7 @@
 **Pilotez vos ampoules connectées Lepro en local : sans app, sans cloud, prêtes
 pour votre domotique.**
 
-[🇬🇧 English version](README.md)
+[🇬🇧 English version](https://github.com/deca1111/open-lepro-lights/blob/main/README.md)
 
 **[⚡ Installer depuis le navigateur](https://deca1111.github.io/open-lepro-lights/?lang=fr)** (Chrome ou Edge sur
 ordinateur) : branchez une ESP32-C3, cliquez sur Installer, c'est fini. Aucun outil à installer.
@@ -15,12 +15,12 @@ vous offre une page web sur votre Wi-Fi : allumer, éteindre, luminosité,
 blanc chaud ou froid et roue de couleur, depuis n'importe quel téléphone ou
 ordinateur.
 
-<p align="center"><img src="docs/screenshot.png" width="300" alt="Page web du pont sur téléphone : interrupteur, luminosité, roue de couleur"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/deca1111/open-lepro-lights/main/docs/screenshot.png" width="300" alt="Page web du pont sur téléphone : interrupteur, luminosité, roue de couleur"></p>
 
 Les ampoules Lepro ne fonctionnent qu'avec l'app Lepro, ou avec Alexa et
 Google Home en passant par le cloud de Lepro. Rien d'officiel pour Home
 Assistant, HomeKit ou Matter. Ce projet est une première étape pour y
-remédier : le protocole Bluetooth est [documenté](docs/PROTOCOL.md) (en
+remédier : le protocole Bluetooth est [documenté](https://github.com/deca1111/open-lepro-lights/blob/main/docs/PROTOCOL.md) (en
 anglais), le pont pilote les ampoules entièrement sur votre réseau local, et
 une [intégration Home Assistant](#home-assistant) (bêta) fait de même sans
 matériel en plus.
@@ -48,11 +48,11 @@ ampoules directement en Bluetooth, sans cloud et sans compte. Elle est
 **nouvelle dans la version 0.3.0 et en bêta** : le protocole et le pilotage
 des ampoules sont testés sur une Lepro B1 (firmware 2.0.23), mais
 l'intégration elle-même a besoin de plus de tests. N'hésitez pas à
-[ouvrir un ticket](../../issues) avec vos retours, en joignant les
+[ouvrir un ticket](https://github.com/deca1111/open-lepro-lights/issues) avec vos retours, en joignant les
 diagnostics (**Paramètres → Appareils et services →** l'appareil **→
 Télécharger les diagnostics**).
 
-**Prérequis :** Home Assistant avec le Bluetooth, soit un adaptateur local,
+**Prérequis :** Home Assistant 2025.3 ou plus récent avec le Bluetooth, soit un adaptateur local,
 soit un [proxy Bluetooth ESPHome](https://esphome.io/components/bluetooth_proxy.html)
 avec connexions actives.
 
@@ -73,20 +73,22 @@ Chaque ampoule devient une lumière avec allumage, luminosité, température de
 blanc et couleur. L'intégration se connecte à la demande et se déconnecte
 après 15 s d'inactivité. L'état est relu toutes les 5 minutes : un
 changement fait dans l'app Lepro ou avec un interrupteur mural apparaît donc
-dans les 5 minutes. La bibliothèque utilisée est publiée sous le nom
-[`lepro-ble`](python/README.md) et s'installe automatiquement.
+dans les 5 minutes. Tant que l'état n'a pas pu être lu, la lumière est
+affichée comme inconnue et relue chaque minute. La bibliothèque utilisée est
+publiée sous le nom
+[`lepro-ble`](https://github.com/deca1111/open-lepro-lights/blob/main/python/README.md) et s'installe automatiquement.
 
 **N'utilisez pas le pont ESP32 et Home Assistant sur la même ampoule :** une
 ampoule n'accepte qu'une connexion Bluetooth à la fois. Fermer l'app Lepro
-aide aussi. Apple Maison peut ensuite fonctionner via le pont HomeKit de
-Home Assistant.
+aide aussi. Apple Maison devrait ensuite fonctionner via le pont HomeKit de
+Home Assistant (pas encore testé).
 
 ## Compatibilité
 
 | Ampoule | Firmware | État |
 |---|---|---|
 | Lepro B1 | 2.0.23 | ✅ fonctionne |
-| Autres ampoules Lepro pilotées en Bluetooth par l'app Lepro | ? | probablement, [dites-le-nous](../../issues) |
+| Autres ampoules Lepro pilotées en Bluetooth par l'app Lepro | ? | probablement, [dites-le-nous](https://github.com/deca1111/open-lepro-lights/issues) |
 
 L'ampoule doit être à portée Bluetooth du pont, ou de l'adaptateur ou du
 proxy de Home Assistant (même pièce ou pièce voisine). **Fermez l'app Lepro**
@@ -108,7 +110,7 @@ l'[installateur web](https://deca1111.github.io/open-lepro-lights/?lang=fr) dans
 branchez la carte et appuyez sur **Installer**. À la fin, choisissez
 **Logs & console** puis **Reset device** pour lire le mot de passe du réseau
 de configuration. Vous pouvez aussi télécharger l'image de la
-[dernière version](../../releases/latest) et la flasher à l'adresse 0 avec
+[dernière version](https://github.com/deca1111/open-lepro-lights/releases/latest) et la flasher à l'adresse 0 avec
 n'importe quel outil pour ESP32.
 
 **Depuis les sources**, avec [PlatformIO](https://platformio.org/) :
@@ -195,7 +197,7 @@ v                     afficher les trames échangées
 
 Le pont se connecte à chaque ampoule, ouvre une session chiffrée, puis envoie
 de petites commandes JSON comme `{"d1":1}`. Le protocole complet est décrit
-dans [docs/PROTOCOL.md](docs/PROTOCOL.md).
+dans [docs/PROTOCOL.md](https://github.com/deca1111/open-lepro-lights/blob/main/docs/PROTOCOL.md).
 
 ```
 docs/PROTOCOL.md         le protocole Bluetooth des ampoules Lepro
@@ -218,7 +220,8 @@ Python `lepro-ble` rend le même service aux projets Python :
 
 - ✅ Intégration **Home Assistant** (bêta), qui utilise le Bluetooth de Home
   Assistant (ou des proxys Bluetooth ESPHome), sans matériel en plus. Apple
-  Maison fonctionne via le pont HomeKit de Home Assistant.
+  Maison devrait fonctionner via le pont HomeKit de Home Assistant (pas
+  encore testé).
 - Boutons muraux sur pile qui parlent au pont (ESP-NOW).
 - HomeKit directement sur le pont.
 
@@ -253,4 +256,4 @@ propriétaire. Aucun code de Lepro n'est inclus. Utilisation à vos risques.
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](https://github.com/deca1111/open-lepro-lights/blob/main/LICENSE)
