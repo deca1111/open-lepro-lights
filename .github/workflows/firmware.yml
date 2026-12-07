@@ -198,6 +198,16 @@ jobs:
         with:
           python-version: "3.13"
 
+      # PyPI versions are immutable: refuse a tag that disagrees with the
+      # versions in the repository, and never publish an untested library.
+      - name: Check the versions against the tag
+        run: python .github/scripts/check_versions.py
+
+      - name: Test the library
+        run: |
+          pip install -e "python[test]"
+          pytest python/tests -q
+
       - name: Build the library
         run: |
           pip install build

@@ -6,7 +6,7 @@ name: Python
 on:
   push:
     branches: [main]
-    tags: ["v*"]   # the versions job then checks the tag too
+    tags: ["v*"]   # same checks on a tag; the publish gate itself is in firmware.yml (pypi job)
   pull_request:
 
 permissions:
