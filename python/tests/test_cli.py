@@ -71,6 +71,20 @@ def test_out_of_range_rejected(argv):
     assert exc.value.code == 2
 
 
+def test_mtu_override_is_hidden_and_passed(device, capsys):
+    with patch("lepro_ble.__main__.LeproDevice", return_value=device) as device_class:
+        assert main(["--mtu", "23", "query", "--address", ADDR]) == 0
+        assert device_class.call_args.kwargs["max_mtu"] == 23
+        assert main(["query", "--address", ADDR]) == 0
+        assert device_class.call_args.kwargs["max_mtu"] is None
+    assert "--mtu" not in build_parser().format_help()
+
+
+def test_mtu_override_range():
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["--mtu", "22", "on", "--address", ADDR])
+
+
 def test_scan_prints_lp_devices(capsys):
     lp = SimpleNamespace(address=ADDR, name="LP")
     other = SimpleNamespace(address="AA:BB:CC:DD:EE:FF", name="Other")

@@ -90,6 +90,7 @@ class Frame:
     cmd: int
     payload: bytes
     crc_ok: bool
+    flags: int = FLAGS_SINGLE  # 0x50 = single frame; other values are undocumented
 
 
 class FrameParser:
@@ -120,6 +121,7 @@ class FrameParser:
                     cmd=int.from_bytes(buf[6:8], "big"),
                     payload=bytes(buf[HEADER_LEN:total]),
                     crc_ok=crc_ok,
+                    flags=buf[3],
                 )
             )
             del buf[:total]

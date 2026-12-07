@@ -6,6 +6,11 @@ any. Every connection starts with a fresh handshake (new random `R`, so a
 new session key). One lock serialises connecting and sending, so a burst of
 commands shares one connection and reaches the bulb in call order.
 
+A bulb that cannot be reached fails fast: one bounded connection cycle
+(`CONNECT_ATTEMPTS` attempts, `CONNECT_TIMEOUT` seconds in all), and the
+commands that were queued behind a failed cycle get its error at once
+instead of each retrying it.
+
 Only the handshake (0x1000), set (0x1100) and query (0x1102) commands are
 ever sent: never bond (0x1002) or unbind (0x1004), never Wi-Fi or OTA.
 """
@@ -40,6 +45,7 @@ from .protocol import (
     CMD_DP_SET,
     CMD_LOG,
     CMD_SEARCH,
+    FLAGS_SINGLE,
     IV_DATA,
     IV_HANDSHAKE,
     NOTIFY_UUID,
@@ -66,24 +72,53 @@ _LOGGER = logging.getLogger(__name__)
 HANDSHAKE_TIMEOUT = 3.0  # then carry on without the 0x1001 reply
 REPLY_TIMEOUT = 5.0  # for a 0x1101 acknowledgement or a 0x1103 report
 IDENTIFY_INTERVAL = 0.4
+CONNECT_TIMEOUT = 30.0  # connect (all attempts) + subscribe + handshake
+
+# Connection attempts per cycle (bleak-retry-connector's default is 4).
+CONNECT_ATTEMPTS = 2
 
 _HANDSHAKE_REPLIES = frozenset({CMD_DEVINFO, CMD_DEVINFO_ALT})
 
 
-class LeproDevice:
-    """One Lepro bulb, reached over Bluetooth on demand."""
+class _ReplyTimeoutError(LeproConnectionError):
+    """The link was up but the bulb did not answer in time."""
 
-    def __init__(self, ble_device: BLEDevice, *, idle_disconnect: float = 15.0) -> None:
+
+class LeproDevice:
+    """One Lepro bulb, reached over Bluetooth on demand.
+
+    `max_mtu` (debugging only) caps the MTU announced in the handshake; the
+    link's own MTU is never exceeded.
+    """
+
+    def __init__(
+        self,
+        ble_device: BLEDevice,
+        *,
+        idle_disconnect: float = 15.0,
+        max_mtu: int | None = None,
+    ) -> None:
         self._ble_device = ble_device
         self._idle_timeout = idle_disconnect
-        self._mac = parse_mac(ble_device.address)
+        self._max_mtu = max_mtu
+        try:
+            self._mac = parse_mac(ble_device.address)
+        except ValueError as err:
+            raise LeproError(
+                f"{ble_device.address!r} is not a Bluetooth MAC address: the bulb's "
+                "keys are derived from it (macOS, where bleak only gives UUIDs, "
+                "is not supported)"
+            ) from err
         self._static_key = static_key(self._mac)
         self._session_key = b""
         self._state = LeproState()
-        # False until a report or an acknowledged set: until then `_state`
-        # holds defaults, not what the bulb is doing.
+        # False until a report or a full white/colour set: until then
+        # `_state` holds (partly) defaults, not what the bulb is doing.
         self._state_known = False
+        # Whether `_state.on` is real: also after a bare on/off.
+        self._on_known = False
         self._firmware_version: str | None = None
+        self._device_info_raw: bytes | None = None
         self._callbacks: list[Callable[[LeproState], None]] = []
 
         self._lock = asyncio.Lock()
@@ -94,6 +129,10 @@ class LeproDevice:
         self._pending: tuple[frozenset[int], asyncio.Future[bytes]] | None = None
         self._idle_handle: asyncio.TimerHandle | None = None
         self._idle_task: asyncio.Task[None] | None = None
+        self._stopped = False
+        # Bumped by every failed connection cycle, with its error.
+        self._connect_failures = 0
+        self._last_connect_error: LeproConnectionError | None = None
 
     # Public API
 
@@ -110,8 +149,22 @@ class LeproDevice:
         return self._state
 
     @property
+    def state_known(self) -> bool:
+        """True once `state` comes from the bulb (a report or a full set).
+
+        A bare turn_on/turn_off is not enough: the brightness and colours
+        would still be defaults.
+        """
+        return self._state_known
+
+    @property
     def firmware_version(self) -> str | None:
         return self._firmware_version
+
+    @property
+    def device_info_raw(self) -> bytes | None:
+        """Raw 0x1001 device information of the last handshake (None before)."""
+        return self._device_info_raw
 
     async def turn_on(self) -> None:
         await self._set(power_json(True))
@@ -120,10 +173,10 @@ class LeproDevice:
         await self._set(power_json(False))
 
     async def set_white(self, bright: int, temp: int) -> None:
-        await self._set(white_json(bright, temp))
+        await self._set(white_json(bright, temp), full=True)
 
     async def set_colour(self, hue: int, sat: int, val: int) -> None:
-        await self._set(colour_json(hue, sat, val))
+        await self._set(colour_json(hue, sat, val), full=True)
 
     async def update(self) -> LeproState:
         """Query the bulb and wait for its report (0x1103)."""
@@ -133,25 +186,30 @@ class LeproDevice:
 
     async def identify(self) -> None:
         """Blink 3 times (off/on), then leave the bulb as it was."""
-        if not self._state_known:
+        if not self._on_known:
             # A fresh device only has the default state: read the real one.
+            # A bulb that cannot be reached fails here, before any blink.
             try:
                 await self.update()
-            except LeproError as err:
+            except _ReplyTimeoutError as err:
+                # The link was up, only the report is missing: go on.
                 _LOGGER.debug("%s: state unknown, assuming the cached one: %s", self.address, err)
         was_on = self._state.on
         steps = [False, True] * 3 + ([] if was_on else [False])
+        blinked = False
         try:
             for i, on in enumerate(steps):
                 if i:
                     await asyncio.sleep(IDENTIFY_INTERVAL)
                 await self._set(power_json(on))
+                blinked = True
         except Exception:
             # Best effort: put the bulb back, but report the original error.
-            try:
-                await self._set(power_json(was_on))
-            except LeproError as err:
-                _LOGGER.debug("%s: could not restore after identify: %s", self.address, err)
+            if blinked:
+                try:
+                    await self._set(power_json(was_on))
+                except LeproError as err:
+                    _LOGGER.debug("%s: could not restore after identify: %s", self.address, err)
             raise
 
     def register_callback(self, cb: Callable[[LeproState], None]) -> Callable[[], None]:
@@ -165,19 +223,29 @@ class LeproDevice:
         return unregister
 
     async def stop(self) -> None:
-        """Disconnect and stop the idle timer."""
+        """Disconnect for good.
+
+        Final: every later (or still queued) call raises LeproError without
+        connecting; create a new LeproDevice to use the bulb again. A reply
+        being awaited fails at once. A connection attempt in progress is
+        not waited for: it drops its link itself as soon as it completes.
+        """
+        self._stopped = True
         self._cancel_idle_timer()
+        if self._pending is not None:
+            _, fut = self._pending
+            if not fut.done():
+                fut.set_exception(LeproError(f"{self.address}: stopped"))
+        await self._disconnect()
         task = self._idle_task
         if task is not None and not task.done():
             # Let it finish rather than cancel it in the middle of a disconnect.
             await asyncio.wait([task])
         self._idle_task = None
-        async with self._lock:
-            await self._disconnect()
 
     # Operations
 
-    async def _set(self, payload: bytes) -> None:
+    async def _set(self, payload: bytes, *, full: bool = False) -> None:
         async with self._operation():
             ack = await self._exchange(CMD_DP_SET, payload, CMD_ACK)
             status = int.from_bytes(ack[:4], "big") if len(ack) >= 4 else 0xFFFFFFFF
@@ -188,13 +256,28 @@ class LeproDevice:
                 )
             # Optimistic state: our own JSON reads like a report.
             self._state = parse_report(payload, self._state)
-            self._state_known = True
+            self._on_known = True
+            if full:
+                self._state_known = True
             self._fire_callbacks()
+
+    def _raise_if_stopped(self) -> None:
+        if self._stopped:
+            raise LeproError(f"{self.address}: stopped")
 
     @asynccontextmanager
     async def _operation(self) -> AsyncIterator[None]:
         """Hold the lock, make sure the link is up, re-arm the idle timer."""
+        self._raise_if_stopped()
+        failures = self._connect_failures
         async with self._lock:
+            self._raise_if_stopped()
+            if self._connect_failures != failures and self._last_connect_error is not None:
+                # A connection cycle failed while this one was queued: do not
+                # run another full cycle per queued command (stale slider
+                # values would replay minutes later). Later calls retry.
+                err = self._last_connect_error
+                raise LeproConnectionError(str(err)) from err
             self._cancel_idle_timer()
             try:
                 await self._ensure_connected()
@@ -214,7 +297,7 @@ class LeproDevice:
         payload = encrypt(self._session_key, IV_DATA, plain)
         reply = await self._request(cmd, payload, frozenset({reply_cmd}), REPLY_TIMEOUT)
         if reply is None:
-            raise LeproConnectionError(
+            raise _ReplyTimeoutError(
                 f"{self.address}: no 0x{reply_cmd:04x} reply to 0x{cmd:04x}"
             )
         return reply
@@ -254,6 +337,26 @@ class LeproDevice:
         if self._client is not None and self._client.is_connected:
             return
         await self._disconnect()
+        try:
+            async with asyncio.timeout(CONNECT_TIMEOUT):
+                await self._connect()
+        except TimeoutError as err:
+            # Only the overall timeout gets here: _connect converts the rest.
+            error = LeproConnectionError(
+                f"{self.address}: not connected within {CONNECT_TIMEOUT:g} s"
+            )
+            self._connect_failed(error)
+            raise error from err
+        except LeproConnectionError as err:
+            self._connect_failed(err)
+            raise
+
+    def _connect_failed(self, err: LeproConnectionError) -> None:
+        self._connect_failures += 1
+        self._last_connect_error = err
+
+    async def _connect(self) -> None:
+        """Connect, subscribe and handshake (bounded by the caller)."""
         device = self._ble_device
         try:
             client = await establish_connection(
@@ -262,9 +365,17 @@ class LeproDevice:
                 device.name or device.address,
                 disconnected_callback=self._on_disconnected,
                 ble_device_callback=lambda: self._ble_device,
+                max_attempts=CONNECT_ATTEMPTS,
             )
         except BLEAK_EXCEPTIONS as err:
             raise LeproConnectionError(f"{self.address}: cannot connect: {err!r}") from err
+        if self._stopped:
+            # stop() ran while connecting: drop the new link at once.
+            try:
+                await client.disconnect()
+            except BLEAK_EXCEPTIONS as err:
+                _LOGGER.debug("%s: error while disconnecting: %r", self.address, err)
+            self._raise_if_stopped()
 
         # New session: new parser, sequence, random R and key.
         self._client = client
@@ -279,7 +390,10 @@ class LeproDevice:
         except BLEAK_EXCEPTIONS as err:
             raise LeproConnectionError(f"{self.address}: cannot subscribe: {err!r}") from err
 
+        await self._acquire_mtu(client)
         mtu = client.mtu_size
+        if self._max_mtu is not None:
+            mtu = min(mtu, self._max_mtu)  # never more than the link has
         plain = handshake_plain(mtu, r, int(time.time()))
         payload = encrypt(self._static_key, IV_HANDSHAKE, plain)
         _LOGGER.debug("%s: connected (MTU %d), handshake", self.address, mtu)
@@ -288,11 +402,38 @@ class LeproDevice:
             # Never seen in practice; the reference firmware carries on too.
             _LOGGER.debug("%s: no handshake reply, carrying on", self.address)
         else:
+            self._device_info_raw = devinfo
             self._firmware_version = parse_firmware_version(devinfo)
             _LOGGER.debug("%s: ready, firmware %s", self.address, self._firmware_version)
 
+    async def _acquire_mtu(self, client: BleakClient) -> None:
+        """On BlueZ, `mtu_size` stays 23 until the MTU is acquired: do it.
+
+        Best effort, as other Home Assistant Bluetooth libraries do. Other
+        backends (ESPHome proxies, Windows, macOS) already know the MTU.
+        """
+        backend = getattr(client, "_backend", None)
+        if type(backend).__name__ != "BleakClientBlueZDBus":
+            return
+        acquire = getattr(backend, "_acquire_mtu", None)
+        if acquire is None:
+            return
+        try:
+            await acquire()
+        except Exception as err:  # noqa: BLE001 - any failure: keep the small MTU
+            _LOGGER.debug(
+                "%s: could not acquire the MTU, keeping %d: %r",
+                self.address,
+                client.mtu_size,
+                err,
+            )
+
     async def _disconnect(self) -> None:
-        """Close the link (if any). Call with the lock held."""
+        """Close the link (if any).
+
+        Called with the lock held, or by stop(): the link is detached before
+        the first await, so two callers never close the same one.
+        """
         self._cancel_idle_timer()
         client, self._client = self._client, None
         if client is None:
@@ -334,6 +475,15 @@ class LeproDevice:
         if not frame.crc_ok:
             _LOGGER.debug("%s: bad CRC on 0x%04x", self.address, frame.cmd)
             return
+        if frame.flags != FLAGS_SINGLE:
+            # Multi-frame messages are not documented: note any sign of one.
+            _LOGGER.debug(
+                "%s: frame 0x%04x with flags 0x%02x (expected 0x%02x)",
+                self.address,
+                frame.cmd,
+                frame.flags,
+                FLAGS_SINGLE,
+            )
         # Every reply, the handshake one included, uses the session key.
         plain = decrypt(self._session_key, IV_DATA, frame.payload)
         if frame.cmd == CMD_LOG:
@@ -344,6 +494,7 @@ class LeproDevice:
             # and an update() waiting for a report keeps waiting.
             self._state = parse_report(plain, self._state)
             self._state_known = True
+            self._on_known = True
             self._fire_callbacks()
         if self._pending is not None:
             replies, fut = self._pending

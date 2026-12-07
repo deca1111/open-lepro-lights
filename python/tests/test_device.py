@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import time
 
 import pytest
 from bleak.backends.device import BLEDevice
@@ -13,6 +15,7 @@ from lepro_ble import (
     LeproCommandError,
     LeproConnectionError,
     LeproDevice,
+    LeproError,
     LeproState,
 )
 from lepro_ble.protocol import (
@@ -23,6 +26,7 @@ from lepro_ble.protocol import (
     CMD_DP_SET,
     CMD_LOG,
     CMD_SEARCH,
+    FLAGS_SINGLE,
     IV_DATA,
     IV_HANDSHAKE,
     NOTIFY_UUID,
@@ -47,6 +51,7 @@ DEFAULT_TIMEOUTS = (
     device_mod.HANDSHAKE_TIMEOUT,
     device_mod.REPLY_TIMEOUT,
     device_mod.IDENTIFY_INTERVAL,
+    getattr(device_mod, "CONNECT_TIMEOUT", None),
 )
 
 # Every command any fake bulb received, in every test.
@@ -74,6 +79,8 @@ class FakeBulb:
         self.reply_ack = True
         self.fail_writes = False
         self.reports: list[bytes] = [REPORT]
+        self.report_flags = FLAGS_SINGLE
+        self.announced_mtu: int | None = None  # MTU - 3 + 3, from the handshake
 
     async def start_notify(self, uuid, callback) -> None:
         assert uuid == NOTIFY_UUID
@@ -92,7 +99,9 @@ class FakeBulb:
         if f.cmd == CMD_SEARCH:
             plain = decrypt(static_key(self._mac), IV_HANDSHAKE, f.payload)
             assert plain[:4] == bytes.fromhex("5a5aa5a5")
-            assert int.from_bytes(plain[4:8], "big") == self.mtu_size - 3
+            self.announced_mtu = int.from_bytes(plain[4:8], "big") + 3
+            # Never announce more than the link carries.
+            assert self.announced_mtu <= self.mtu_size
             self.r = int.from_bytes(plain[8:12], "big")
             self.key = session_key(self._mac, self.r)
             self.received.append((f.seq, f.cmd, plain))
@@ -122,7 +131,8 @@ class FakeBulb:
         if not self.is_connected:
             return
         self.seq += 1
-        frame = build_frame(self.seq, cmd, encrypt(self.key, IV_DATA, plain))
+        flags = self.report_flags if cmd == CMD_DP_REPORT else FLAGS_SINGLE
+        frame = build_frame(self.seq, cmd, encrypt(self.key, IV_DATA, plain), flags)
         loop = asyncio.get_running_loop()
         for i in range(0, len(frame), 20):
             loop.call_soon(self.notify_cb, None, bytearray(frame[i : i + 20]))
@@ -151,10 +161,13 @@ class FakeConnector:
         self.calls: list[tuple] = []
         self.clients: list[FakeBulb] = []
         self.fail: Exception | None = None
+        self.delay = 0.0  # seconds before failing or connecting
         self.setup = None  # called with each new FakeBulb
 
     async def __call__(self, client_class, ble_device, name, **kwargs):
         self.calls.append((client_class, ble_device, name, kwargs))
+        if self.delay:
+            await asyncio.sleep(self.delay)
         if self.fail is not None:
             raise self.fail
         client = FakeBulb(kwargs.get("disconnected_callback"))
@@ -173,6 +186,7 @@ def _fast(monkeypatch):
     monkeypatch.setattr(device_mod, "HANDSHAKE_TIMEOUT", 0.05)
     monkeypatch.setattr(device_mod, "REPLY_TIMEOUT", 0.2)
     monkeypatch.setattr(device_mod, "IDENTIFY_INTERVAL", 0.0)
+    monkeypatch.setattr(device_mod, "CONNECT_TIMEOUT", 1.0)
 
 
 @pytest.fixture(autouse=True)
@@ -209,7 +223,9 @@ async def test_command_connects_handshakes_and_acks(dev, connector, ble_device):
     assert used_device is ble_device
     assert name == "LP"
     assert kwargs["disconnected_callback"] is not None
+    assert kwargs["max_attempts"] == 2  # bounded: a busy bulb fails fast
     fake = connector.client
+    assert fake.announced_mtu == 247
     assert [cmd for _, cmd, _ in fake.received] == [CMD_SEARCH, CMD_DP_SET]
     assert fake.received[1][2] == b'{"d1":1}\x00'
     assert dev.state.on is True
@@ -386,7 +402,7 @@ async def test_handshake_without_reply_proceeds_after_3s(dev, connector):
 
 
 def test_default_timeouts():
-    assert DEFAULT_TIMEOUTS == (3.0, 5.0, 0.4)
+    assert DEFAULT_TIMEOUTS == (3.0, 5.0, 0.4, 30.0)
     assert LeproDevice.__init__.__kwdefaults__["idle_disconnect"] == 15.0
 
 
@@ -481,3 +497,252 @@ async def test_never_sends_bond(dev, connector):
     sent = {cmd for _, cmd, _ in connector.client.received}
     assert sent == {CMD_SEARCH, CMD_DP_SET, CMD_DP_QUERY}
     assert not set(ALL_CMDS) & set(FORBIDDEN)
+
+
+# Unreachable bulb: fail fast, never hang (final review A).
+
+
+async def test_connect_timeout_raises_connection_error(dev, connector, monkeypatch):
+    monkeypatch.setattr(device_mod, "CONNECT_TIMEOUT", 0.1)
+    connector.delay = 10.0  # the connector never gives up by itself
+    start = time.monotonic()
+    with pytest.raises(LeproConnectionError):
+        await dev.turn_on()
+    assert time.monotonic() - start < 1.0
+
+
+async def test_connect_timeout_covers_the_handshake(dev, connector, monkeypatch):
+    monkeypatch.setattr(device_mod, "CONNECT_TIMEOUT", 0.1)
+    monkeypatch.setattr(device_mod, "HANDSHAKE_TIMEOUT", 10.0)
+    connector.setup = lambda c: setattr(c, "reply_handshake", False)
+    start = time.monotonic()
+    with pytest.raises(LeproConnectionError):
+        await dev.turn_on()
+    assert time.monotonic() - start < 1.0
+    assert connector.client.is_connected is False  # the half-open link is closed
+
+
+@pytest.mark.parametrize("hang", [False, True], ids=["refused", "hanging"])
+async def test_queued_commands_fail_fast(dev, connector, monkeypatch, hang):
+    """10 slider steps on a busy bulb: one connect cycle, not ten."""
+    monkeypatch.setattr(device_mod, "CONNECT_TIMEOUT", 0.2)
+    connector.delay = 10.0 if hang else 0.1
+    connector.fail = BleakError("no slot")
+    start = time.monotonic()
+    results = await asyncio.gather(
+        *(dev.set_white(100 * i + 10, i) for i in range(10)), return_exceptions=True
+    )
+    elapsed = time.monotonic() - start
+    assert all(isinstance(r, LeproConnectionError) for r in results), results
+    assert len({str(r) for r in results}) == 1  # the same error for all
+    assert len(connector.calls) <= 2
+    assert elapsed < 0.6  # ten connect cycles would take 1 s (refused) or 2 s
+    # A command issued after the failure tries again.
+    connector.fail = None
+    connector.delay = 0.0
+    calls = len(connector.calls)
+    await dev.turn_on()
+    assert len(connector.calls) == calls + 1
+    assert dev.state.on is True
+
+
+async def test_poll_queued_behind_failed_command_fails_fast(dev, connector):
+    connector.fail = BleakError("no slot")
+    connector.delay = 0.05
+    results = await asyncio.gather(dev.turn_on(), dev.update(), return_exceptions=True)
+    assert all(isinstance(r, LeproConnectionError) for r in results)
+    assert len(connector.calls) == 1
+
+
+async def test_command_after_stop_raises_without_connecting(dev, connector):
+    await dev.turn_on()
+    await dev.stop()
+    calls = len(connector.calls)
+    for op in (
+        dev.turn_on,
+        lambda: dev.set_white(500, 500),
+        dev.update,
+        dev.identify,
+    ):
+        with pytest.raises(LeproError, match="stopped"):
+            await op()
+    assert len(connector.calls) == calls
+    assert connector.client.is_connected is False
+
+
+async def test_stop_fails_the_running_command(dev, connector, monkeypatch):
+    monkeypatch.setattr(device_mod, "REPLY_TIMEOUT", 10.0)
+    connector.setup = lambda c: setattr(c, "reply_ack", False)
+    running = asyncio.create_task(dev.turn_on())
+    queued = asyncio.create_task(dev.turn_off())
+    while not connector.clients or not connector.client.sent(CMD_DP_SET):
+        await asyncio.sleep(0.01)
+    start = time.monotonic()
+    await dev.stop()
+    results = await asyncio.gather(running, queued, return_exceptions=True)
+    assert time.monotonic() - start < 1.0
+    assert all(isinstance(r, LeproError) for r in results), results
+    assert len(connector.calls) == 1
+    assert connector.client.is_connected is False
+    assert len(connector.client.sent(CMD_DP_SET)) == 1  # the queued one never ran
+
+
+async def test_stop_during_connect_drops_the_new_link(dev, connector):
+    connector.delay = 0.1
+    running = asyncio.create_task(dev.turn_on())
+    await asyncio.sleep(0.02)  # connecting
+    await dev.stop()
+    with pytest.raises(LeproError):
+        await running
+    assert connector.client.is_connected is False
+    assert connector.client.sent(CMD_DP_SET) == []
+
+
+async def test_stop_twice(dev, connector):
+    await dev.turn_on()
+    await dev.stop()
+    await dev.stop()
+
+
+async def test_identify_unreachable_bulb_one_connect_cycle(dev, connector):
+    connector.fail = BleakError("no slot")
+    with pytest.raises(LeproConnectionError):
+        await dev.identify()
+    assert len(connector.calls) == 1
+
+
+async def test_identify_write_failure_does_not_blink(dev, connector):
+    # The link came up but the query could not be written: not a timeout.
+    connector.setup = lambda c: setattr(c, "fail_writes", True)
+    with pytest.raises(LeproConnectionError):
+        await dev.identify()
+    assert len(connector.calls) == 1
+
+
+async def test_identify_no_restore_when_no_step_succeeded(dev, connector):
+    await dev.turn_on()  # set 0; known: on
+    connector.client.nack_sets = {1}  # the very first blink step is rejected
+    with pytest.raises(LeproCommandError):
+        await dev.identify()
+    payloads = [p for _, _, p in connector.client.sent(CMD_DP_SET)]
+    assert payloads == [b'{"d1":1}\x00', b'{"d1":0}\x00']  # no restore
+
+
+# Known state (final review D).
+
+
+async def test_state_known_after_report(dev, connector):
+    assert dev.state_known is False
+    await dev.update()
+    assert dev.state_known is True
+
+
+@pytest.mark.parametrize("bare", ["turn_on", "turn_off"])
+async def test_state_not_known_after_bare_power(dev, connector, bare):
+    await getattr(dev, bare)()
+    assert dev.state_known is False
+
+
+async def test_state_known_after_white_or_colour(ble_device, connector):
+    for command in ("set_white", "set_colour"):
+        dev = LeproDevice(ble_device)
+        try:
+            if command == "set_white":
+                await dev.set_white(500, 500)
+            else:
+                await dev.set_colour(120, 1000, 1000)
+            assert dev.state_known is True
+        finally:
+            await dev.stop()
+
+
+async def test_state_not_known_after_rejected_set(dev, connector):
+    connector.setup = lambda c: setattr(c, "ack_status", 3)
+    with pytest.raises(LeproCommandError):
+        await dev.set_white(500, 500)
+    assert dev.state_known is False
+
+
+# MTU and frames (final review C).
+
+
+class BleakClientBlueZDBus:
+    """Stands in for bleak's BlueZ backend (matched by class name)."""
+
+    def __init__(self, client: FakeBulb, fail: bool = False) -> None:
+        self.client = client
+        self.fail = fail
+        self.calls = 0
+
+    async def _acquire_mtu(self) -> None:
+        self.calls += 1
+        if self.fail:
+            raise BleakError("AcquireWrite failed")
+        self.client.mtu_size = 247
+
+
+class OtherBackend(BleakClientBlueZDBus):
+    pass
+
+
+def _small_mtu_backend(backend_class, fail=False):
+    def setup(client):
+        client.mtu_size = 23
+        client._backend = backend_class(client, fail)
+
+    return setup
+
+
+async def test_bluez_mtu_is_acquired_before_the_handshake(dev, connector):
+    connector.setup = _small_mtu_backend(BleakClientBlueZDBus)
+    await dev.turn_on()
+    assert connector.client._backend.calls == 1
+    assert connector.client.announced_mtu == 247
+
+
+async def test_bluez_mtu_failure_is_not_fatal(dev, connector, caplog):
+    caplog.set_level(logging.DEBUG, logger="lepro_ble")
+    connector.setup = _small_mtu_backend(BleakClientBlueZDBus, fail=True)
+    await dev.turn_on()
+    assert connector.client.announced_mtu == 23  # what the link has
+    assert "AcquireWrite failed" in caplog.text
+
+
+async def test_mtu_not_acquired_on_other_backends(dev, connector):
+    connector.setup = _small_mtu_backend(OtherBackend)
+    await dev.turn_on()
+    assert connector.client._backend.calls == 0
+    assert connector.client.announced_mtu == 23
+
+
+@pytest.mark.parametrize(("max_mtu", "announced"), [(23, 23), (100, 100), (500, 247)])
+async def test_max_mtu_never_above_the_link(ble_device, connector, max_mtu, announced):
+    dev = LeproDevice(ble_device, max_mtu=max_mtu)
+    try:
+        await dev.turn_on()
+        assert connector.client.announced_mtu == announced
+    finally:
+        await dev.stop()
+
+
+async def test_unusual_frame_flags_are_logged(dev, connector, caplog):
+    caplog.set_level(logging.DEBUG, logger="lepro_ble")
+    connector.setup = lambda c: setattr(c, "report_flags", 0x51)
+    state = await dev.update()
+    assert state.bright == 300  # still handled
+    assert "flags 0x51" in caplog.text
+
+
+# Device information and construction (final review E).
+
+
+async def test_device_info_raw_after_handshake(dev, connector):
+    assert dev.device_info_raw is None
+    await dev.turn_on()
+    assert dev.device_info_raw == DEVINFO
+
+
+def test_invalid_address_raises_lepro_error():
+    uuid = "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"  # what bleak gives on macOS
+    with pytest.raises(LeproError, match="not a Bluetooth MAC address"):
+        LeproDevice(BLEDevice(uuid, "LP", details=None))

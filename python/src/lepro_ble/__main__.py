@@ -33,6 +33,9 @@ def _ranged(low: int, high: int):
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m lepro_ble", description=__doc__)
     parser.add_argument("--debug", action="store_true", help="log lepro_ble at DEBUG level")
+    # Debugging only, deliberately undocumented: announce a smaller MTU in the
+    # handshake (never more than the link has) to test small-MTU replies.
+    parser.add_argument("--mtu", type=_ranged(23, 517), default=None, help=argparse.SUPPRESS)
     sub = parser.add_subparsers(dest="command", required=True)
 
     scan = sub.add_parser("scan", help=f"list the devices advertising the name {ADVERTISED_NAME!r}")
@@ -75,7 +78,7 @@ async def _drive(args: argparse.Namespace) -> None:
     ble_device = await BleakScanner.find_device_by_address(args.address, timeout=FIND_TIMEOUT)
     if ble_device is None:
         raise LeproError(f"{args.address} not found after {FIND_TIMEOUT:g} s (bulb in range?)")
-    device = LeproDevice(ble_device)
+    device = LeproDevice(ble_device, max_mtu=args.mtu)
     try:
         detail = ""
         if args.command == "on":
