@@ -1,0 +1,186 @@
+# Pont Lepro BLE : piloter les ampoules Lepro en local avec un ESP32
+
+[🇬🇧 English version](README.md)
+
+Pilotez vos **ampoules connectées Lepro en Bluetooth** (testé sur la
+**Lepro B1**) depuis une **carte ESP32-C3 à 3 €**, **sans l'app Lepro et sans
+le cloud**. Le pont parle aux ampoules en Bluetooth basse consommation et
+vous offre une page web sur votre Wi-Fi : allumer, éteindre, luminosité,
+blanc chaud ou froid et roue de couleur, depuis n'importe quel téléphone ou
+ordinateur.
+
+<p align="center"><img src="docs/screenshot.png" width="300" alt="Page web du pont sur téléphone : interrupteur, luminosité, roue de couleur"></p>
+
+Les ampoules Lepro ne fonctionnent qu'avec l'app Lepro, ou avec Alexa et
+Google Home en passant par le cloud de Lepro. Rien pour Home Assistant,
+HomeKit ou Matter. Ce projet est une première étape pour y remédier : le
+protocole Bluetooth est [documenté](docs/PROTOCOL.md) (en anglais) et le pont
+pilote les ampoules entièrement sur votre réseau local.
+
+## Fonctions
+
+- Jusqu'à **3 ampoules** par pont, trouvées par une recherche Bluetooth et
+  ajoutées depuis la page.
+- Page web pour téléphone et ordinateur : interrupteur, luminosité, blanc
+  chaud ou froid, roue de couleur et couleurs prêtes, « tout allumer / tout
+  éteindre », renommer, faire clignoter pour repérer une ampoule.
+- Fonctionne sur votre Wi-Fi à l'adresse **http://lepro.local**, ou sur son
+  propre réseau de configuration la première fois.
+- Relit l'état réel de chaque ampoule à la connexion.
+- **Bouton BOOT** de la carte : appui court pour tout allumer ou éteindre,
+  appui long pour changer de couleur.
+- Console série pour tester et déboguer.
+- Pas de cloud, pas de compte, rien ne sort de chez vous.
+
+## Compatibilité
+
+| Ampoule | Firmware | État |
+|---|---|---|
+| Lepro B1 | 2.0.23 | ✅ fonctionne |
+| Autres ampoules Lepro pilotées en Bluetooth par l'app Lepro | ? | probablement, [dites-le-nous](../../issues) |
+
+L'ampoule doit être à portée Bluetooth du pont (même pièce ou pièce voisine).
+**Fermez l'app Lepro** pendant que le pont fonctionne : il garde une
+connexion ouverte avec chaque ampoule.
+
+## Matériel
+
+- Une carte **ESP32-C3**. Développé sur une « ESP32-C3 Super Mini »
+  (environ 3 €) ; toute ESP32-C3 devrait convenir.
+- Un câble USB et un ordinateur avec [PlatformIO](https://platformio.org/)
+  (extension VS Code ou ligne de commande).
+- Un Wi-Fi 2,4 GHz (l'ESP32-C3 ne gère pas le 5 GHz).
+
+## Installation
+
+```sh
+git clone <ce dépôt>
+cd lepro-c3
+pio run -t upload        # compiler et flasher
+pio device monitor       # voir les messages (115200 bauds)
+```
+
+Facultatif, pour développer : copiez `src/wifi_secrets.example.h` en
+`src/wifi_secrets.h` et indiquez-y votre Wi-Fi. Ce fichier est ignoré par
+git.
+
+## Première configuration
+
+1. Branchez la carte. Sans Wi-Fi configuré, elle ouvre son propre réseau
+   **`lepro-XXXX`**. Le mot de passe est **affiché dans le moniteur série** à
+   chaque démarrage (il est tiré au hasard, différent pour chaque carte).
+2. Connectez votre téléphone à ce réseau. La page de configuration s'ouvre
+   toute seule (sinon, allez sur http://192.168.4.1).
+3. Indiquez votre Wi-Fi dans **Réglages → Wi-Fi**. Le pont redémarre et le
+   rejoint.
+4. De retour sur votre Wi-Fi, ouvrez **http://lepro.local** (ou l'adresse IP
+   affichée dans le moniteur série).
+5. Allumez vos ampoules, fermez l'app Lepro, ouvrez **Réglages** et appuyez
+   sur **Ajouter** à côté de chaque ampoule trouvée. La plus proche a le plus
+   de barres ; **Faire clignoter** permet de savoir laquelle est laquelle.
+
+Pour changer de Wi-Fi plus tard, restez appuyé **5 secondes sur BOOT** : le
+réseau de configuration se rouvre (la LED clignote vite).
+
+## Bouton et LED de la carte
+
+| Action | Effet |
+|---|---|
+| Appui court sur BOOT | tout allumer / tout éteindre |
+| Appui long (plus de 0,6 s) | couleur suivante sur toutes les ampoules |
+| Appui de 5 s | ouvrir le réseau de configuration Wi-Fi |
+
+LED : fixe quand toutes les ampoules sont connectées, clignotement lent
+pendant la connexion, clignotement rapide quand le réseau de configuration
+est ouvert.
+
+## Console série
+
+Tapez `help` dans le moniteur série. Quelques commandes :
+
+```
+list                  ampoules ajoutées et à proximité
+scan                  rechercher des ampoules pendant 20 s
+add <mac> [nom]       ajouter une ampoule
+1 on | 1 off | 1 t    allumer, éteindre, basculer l'ampoule 1
+1 w 800 0             blanc, luminosité 800/1000, le plus chaud
+1 c 120               couleur, teinte 120 (vert)
+wifi                  état du Wi-Fi et mot de passe de configuration
+v                     afficher les trames échangées
+```
+
+## Sécurité
+
+- **Les ampoules elles-mêmes ne sont pas protégées.** N'importe qui à portée
+  Bluetooth qui connaît le protocole, ou qui a l'app Lepro, peut les piloter.
+  C'était déjà le cas avant ce projet.
+- **Le pont n'expose pas votre Wi-Fi.** Les ampoules ne peuvent pas atteindre
+  le réseau à travers lui : le pont se contente de leur envoyer des commandes
+  et de lire leur état.
+- **Tout appareil de votre Wi-Fi peut utiliser la page**, comme pour la
+  plupart des objets connectés. Les autres sites web ne peuvent pas lui
+  envoyer de commandes : chaque demande doit venir de la page du pont et de
+  son adresse.
+- **Le réseau de configuration** ne s'ouvre que s'il n'y a pas de Wi-Fi qui
+  fonctionne, ou après 5 s d'appui sur BOOT. Son mot de passe est tiré au
+  hasard pour chaque carte. Si votre box redémarre, le pont réessaie votre
+  Wi-Fi au lieu de rouvrir le réseau de configuration.
+- Quelqu'un qui a la carte en main peut relire votre mot de passe Wi-Fi dans
+  sa mémoire, comme sur presque tout objet connecté.
+
+## Fonctionnement
+
+Le pont se connecte à chaque ampoule, ouvre une session chiffrée, puis envoie
+de petites commandes JSON comme `{"d1":1}`. Le protocole complet est décrit
+dans [docs/PROTOCOL.md](docs/PROTOCOL.md).
+
+```
+lib/LeproBLE/   bibliothèque réutilisable : protocole (trames, CRC, AES) et client d'ampoule
+src/            le pont : gestion des ampoules, Wi-Fi, page et API web, console
+web/index.html  la page web, intégrée au firmware
+```
+
+La bibliothèque `LeproBLE` ne dépend pas du reste et peut servir dans
+d'autres projets ESP32 (un interrupteur mural, par exemple).
+
+## Feuille de route
+
+- Intégration **Home Assistant**, qui utilisera le Bluetooth de Home
+  Assistant (ou des proxys Bluetooth ESPHome), sans matériel en plus. Apple
+  Maison fonctionnerait alors via le pont HomeKit de Home Assistant.
+- Boutons muraux sur pile qui parlent au pont (ESP-NOW).
+- HomeKit directement sur le pont.
+- Interface en anglais.
+
+## Dépannage
+
+- **Le pont ne rejoint pas mon Wi-Fi.** Vérifiez que le réseau est en
+  2,4 GHz et que le nom est exact : le moniteur série liste les réseaux qu'il
+  voit. Les cartes Super Mini ont une antenne faible ; le pont réduit déjà sa
+  puissance d'émission, ce qui aide beaucoup.
+- **Une ampoule affiche « Hors de portée ou éteinte au mur ».** Vérifiez son
+  interrupteur, fermez l'app Lepro sur tous les téléphones, rapprochez le
+  pont, ou coupez puis rallumez l'ampoule.
+- **http://lepro.local ne s'ouvre pas.** Certains téléphones Android ne
+  gèrent pas les noms en `.local` : utilisez l'adresse IP affichée dans le
+  moniteur série et dans **Réglages → Wi-Fi**.
+
+## Contribuer
+
+Les tickets et pull requests sont les bienvenus, en particulier :
+
+- des retours sur d'autres modèles Lepro (modèle, firmware, ça marche ?) ;
+- des captures Bluetooth des fonctions pas encore couvertes (scènes, mode
+  musique) ;
+- des traductions de la page web.
+
+## Avertissement
+
+Projet indépendant, **sans lien avec Lepro ni approuvé par Lepro**. « Lepro »
+est une marque de son propriétaire. Le protocole a été documenté à partir du
+trafic Bluetooth, pour l'interopérabilité avec des appareils dont vous êtes
+propriétaire. Aucun code de Lepro n'est inclus. Utilisation à vos risques.
+
+## Licence
+
+[MIT](LICENSE)

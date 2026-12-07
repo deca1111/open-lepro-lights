@@ -1,0 +1,158 @@
+# Lepro BLE protocol
+
+This document describes how Lepro Bluetooth bulbs talk to their phone app,
+as observed on a **Lepro B1** (firmware 2.0.23). It was written from BLE
+captures and black-box testing, for interoperability. It contains no code
+from Lepro.
+
+Everything below was checked against real hardware with the firmware in this
+repository. Points that are still guesses are marked as such.
+
+## Overview
+
+- The bulb is a BLE peripheral that advertises the name **`LP`**.
+- There is **no BLE pairing** and no PIN. Any central can connect.
+- All messages go through one GATT service, in small binary frames.
+- Every frame payload is encrypted with AES-128-CBC. The keys are derived
+  from the bulb's MAC address and a constant shared by all bulbs, so this
+  hides the traffic but does not authenticate anyone (see
+  [Security notes](#security-notes)).
+- Once the session is open, the bulb is driven with small JSON documents
+  ("data points"), like `{"d1":1}` to switch it on.
+
+## GATT
+
+| Role | UUID |
+|---|---|
+| Service | `1e2aa501-7292-4263-a8f1-be907f039a1f` |
+| Write (central → bulb), with response | `1e2aa502-7292-4263-a8f1-be907f039a1f` |
+| Notify (bulb → central) | `1e2aa503-7292-4263-a8f1-be907f039a1f` |
+
+Subscribe to notifications on `…a503` before sending anything. A larger MTU
+is recommended (247 works); the handshake tells the bulb the usable size.
+
+## Frame format
+
+All integers are big-endian.
+
+```
+offset  size  field
+0       2     CRC-16/ARC of bytes 2..end
+2       1     magic, always 0x5A
+3       1     flags, 0x50 for a single-frame message
+4       2     sequence number (incremented by the sender for each frame)
+6       2     command
+8       2     payload length
+10      n     payload (AES-128-CBC, PKCS#7 padding, so n is a multiple of 16)
+```
+
+CRC-16/ARC: polynomial 0x8005 reflected (0xA001), initial value 0, no final
+XOR. Notifications may split a frame across several packets, or carry more
+than one frame: reassemble using the length field.
+
+## Encryption
+
+AES-128 in CBC mode with PKCS#7 padding. Two key/IV pairs are used:
+
+```
+BASE           = 34 ae b4 35 22 13 0e cf f4 d2 52 5e 6c 29 0b f9
+IV_HANDSHAKE   = 2c 7e ef e2 94 7e 63 5d e0 9c 73 bd 32 ed f3 e3
+IV_DATA        = 50 e2 3b 11 1c c0 ae 87 31 f5 f3 e7 73 ab c4 76
+```
+
+With `MAC = m0:m1:m2:m3:m4:m5` (as advertised, most significant byte first):
+
+```
+static key   = m3 m4 m5 | BASE[3..15]
+session key  = m3 m4 m5 | R (4 bytes, big-endian) | BASE[7..15]
+```
+
+`R` is a random 32-bit value chosen by the central for each connection. The
+IV is the same fixed value for every message (it is not chained between
+messages).
+
+## Opening a session
+
+1. Connect, subscribe to `…a503`.
+2. Pick a random `R`.
+3. Send command **0x1000**, encrypted with the **static key** and
+   `IV_HANDSHAKE`. The 16-byte plaintext is four big-endian u32:
+
+   ```
+   5A 5A A5 A5 | MTU - 3 | R | current Unix time (seconds)
+   ```
+
+   The bulb has no clock, so it takes the time from here. Any plausible time
+   works.
+4. The bulb answers **0x1001**, encrypted with the **session key** and
+   `IV_DATA` (80 bytes of device information; the last three bytes are the
+   firmware version, e.g. `02 00 17` = 2.0.23).
+5. From now on, everything in both directions uses the session key and
+   `IV_DATA`.
+
+The official app also sends a "bond" command (0x1002), but it is not needed
+to control the bulb.
+
+## Commands
+
+| Command | Direction | Payload (decrypted) |
+|---|---|---|
+| `0x1000` | → bulb | handshake, see above |
+| `0x1001` | ← bulb | device information |
+| `0x1002` | → bulb | bond: u32 `5A5AA5A5`, u32 0 (optional) |
+| `0x1003` | ← bulb | bond reply: u32 status |
+| `0x1100` | → bulb | set data points: JSON object, **NUL-terminated** |
+| `0x1101` | ← bulb | acknowledgement: u32 status, 0 = OK |
+| `0x1102` | → bulb | query data points: JSON array of keys, NUL-terminated |
+| `0x1103` | ← bulb | data point report: JSON object |
+| `0x2000` | ← bulb | internal debug log (text), can be ignored |
+
+The bulb does not send `0x1103` reports by itself after a change: query
+with `0x1102` when you need the current state, e.g.
+`["d1","d2","d3","d4","d5"]`.
+
+## Data points
+
+| Key | Meaning | Values |
+|---|---|---|
+| `d1` | power | `0` off, `1` on (reports may use `true`/`false`) |
+| `d2` | mode | `0` white, `1` colour (other values exist for scenes, untested) |
+| `d3` | white brightness | `10`–`1000` |
+| `d4` | white colour temperature | `0` warm – `1000` cool |
+| `d5` | colour | string `"HHHHSSSSVVVV"`: three 4-digit hex numbers, hue `0`–`360`, saturation `0`–`1000`, value (brightness) `0`–`1000` |
+
+Several keys can be sent at once. Examples:
+
+```json
+{"d1":1,"d2":0,"d3":1000,"d4":0}
+{"d1":1,"d2":1,"d5":"00E103E80320"}
+```
+
+The second one is hue 225 (blue), saturation 100 %, brightness 80 %.
+
+## Test vector
+
+`{"d1":0}` + NUL, MAC `fc:e8:c0:11:6d:16`, `R = 0x6B8B4567`, sequence `0x30`,
+command `0x1100` gives this frame:
+
+```
+2bdb 5a 50 0030 1100 0010 17c9c37ce60b78bf3176c95018f8b299
+```
+
+The firmware checks itself against it at every boot.
+
+## Security notes
+
+The key material is the same for every bulb except for the last three bytes
+of the MAC, which the bulb broadcasts. In practice anyone within Bluetooth
+range who knows this protocol (or simply has the Lepro app) can control the
+bulb. That is how the bulb is designed; this project does not make it worse,
+but it cannot fix it either.
+
+## Open questions
+
+Contributions welcome, especially captures from other Lepro models:
+
+- Other `d2` modes (scenes, music) and the data points behind them.
+- Whether a bulb accepts several BLE connections at once.
+- Which other Lepro models use the same protocol.
