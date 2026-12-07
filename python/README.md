@@ -1,4 +1,74 @@
 # lepro-ble
 
-Local Bluetooth control of Lepro B1 bulbs (library behind the Home Assistant
-integration). The protocol is described in [../docs/PROTOCOL.md](../docs/PROTOCOL.md).
+Local Bluetooth Low Energy control of **Lepro B1** smart bulbs from Python:
+no Lepro app, no cloud, no account. It is the library behind the
+[Open Lepro Lights](https://github.com/deca1111/open-lepro-lights) Home
+Assistant integration, built on [bleak](https://github.com/hbldh/bleak).
+
+Tested on a Lepro B1 (firmware 2.0.23). Other Lepro Bluetooth models may
+work: please report them in the
+[issues](https://github.com/deca1111/open-lepro-lights/issues).
+
+## Install
+
+```sh
+pip install lepro-ble
+```
+
+Requires Python 3.13 or newer and a Bluetooth adapter.
+
+## Example
+
+```python
+import asyncio
+from bleak import BleakScanner
+from lepro_ble import LeproDevice
+
+async def main() -> None:
+    ble_device = await BleakScanner.find_device_by_address("AA:BB:CC:DD:EE:FF")
+    bulb = LeproDevice(ble_device)
+    try:
+        await bulb.turn_on()
+        await bulb.set_white(800, 0)          # brightness 10..1000, temperature 0..1000
+        await bulb.set_colour(120, 1000, 800) # hue 0..360, saturation, value 0..1000
+        print(await bulb.update())            # read the real state of the bulb
+    finally:
+        await bulb.stop()                     # always disconnect
+
+asyncio.run(main())
+```
+
+The device connects on demand and disconnects by itself after 15 s without
+activity (`idle_disconnect=` in the constructor). Only one Bluetooth
+connection to a bulb works at a time: close the Lepro app first.
+
+## Command line
+
+```sh
+python -m lepro_ble scan                      # list nearby bulbs (--seconds N)
+python -m lepro_ble on  --address AA:BB:CC:DD:EE:FF
+python -m lepro_ble off --address AA:BB:CC:DD:EE:FF
+python -m lepro_ble white 800 0 --address AA:BB:CC:DD:EE:FF    # brightness, temperature
+python -m lepro_ble colour 120 1000 800 --address AA:BB:CC:DD:EE:FF  # hue, saturation, value
+python -m lepro_ble query    --address AA:BB:CC:DD:EE:FF
+python -m lepro_ble identify --address AA:BB:CC:DD:EE:FF       # blink 3 times
+```
+
+Add `--debug` before the command (`python -m lepro_ble --debug scan`) to log
+the exchange.
+
+## Protocol
+
+The frame format, encryption and commands are documented in
+[docs/PROTOCOL.md](../docs/PROTOCOL.md)
+([on GitHub](https://github.com/deca1111/open-lepro-lights/blob/main/docs/PROTOCOL.md)).
+
+## Safety
+
+The library only sends the commands needed to read and set the light. It
+never sends bond/unbind commands and does not touch the bulb's Wi-Fi or
+firmware update (OTA) settings.
+
+## License
+
+MIT. Independent project, not affiliated with Lepro.

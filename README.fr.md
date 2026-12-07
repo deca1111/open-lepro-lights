@@ -18,10 +18,12 @@ ordinateur.
 <p align="center"><img src="docs/screenshot.png" width="300" alt="Page web du pont sur téléphone : interrupteur, luminosité, roue de couleur"></p>
 
 Les ampoules Lepro ne fonctionnent qu'avec l'app Lepro, ou avec Alexa et
-Google Home en passant par le cloud de Lepro. Rien pour Home Assistant,
-HomeKit ou Matter. Ce projet est une première étape pour y remédier : le
-protocole Bluetooth est [documenté](docs/PROTOCOL.md) (en anglais) et le pont
-pilote les ampoules entièrement sur votre réseau local.
+Google Home en passant par le cloud de Lepro. Rien d'officiel pour Home
+Assistant, HomeKit ou Matter. Ce projet est une première étape pour y
+remédier : le protocole Bluetooth est [documenté](docs/PROTOCOL.md) (en
+anglais), le pont pilote les ampoules entièrement sur votre réseau local, et
+une [intégration Home Assistant](#home-assistant) (bêta) fait de même sans
+matériel en plus.
 
 ## Fonctions
 
@@ -39,6 +41,46 @@ pilote les ampoules entièrement sur votre réseau local.
 - Console série pour tester et déboguer.
 - Pas de cloud, pas de compte, rien ne sort de chez vous.
 
+## Home Assistant
+
+Une intégration personnalisée permet à Home Assistant de piloter les
+ampoules directement en Bluetooth, sans cloud et sans compte. Elle est
+**nouvelle dans la version 0.3.0 et en bêta** : le protocole et le pilotage
+des ampoules sont testés sur une Lepro B1 (firmware 2.0.23), mais
+l'intégration elle-même a besoin de plus de tests. N'hésitez pas à
+[ouvrir un ticket](../../issues) avec vos retours, en joignant les
+diagnostics (**Paramètres → Appareils et services →** l'appareil **→
+Télécharger les diagnostics**).
+
+**Prérequis :** Home Assistant avec le Bluetooth, soit un adaptateur local,
+soit un [proxy Bluetooth ESPHome](https://esphome.io/components/bluetooth_proxy.html)
+avec connexions actives.
+
+**Installation avec [HACS](https://hacs.xyz/) :**
+
+1. Dans HACS, ouvrez le menu **⋮** (en haut à droite) → **Dépôts
+   personnalisés**.
+2. Collez `https://github.com/deca1111/open-lepro-lights`, choisissez le type
+   **Intégration** et ajoutez-le.
+3. Téléchargez **Open Lepro Lights**, puis redémarrez Home Assistant.
+4. Vos ampoules apparaissent dans **Paramètres → Appareils et services**
+   comme appareils découverts. Sinon, utilisez **Ajouter une intégration →
+   Open Lepro Lights**.
+5. Appuyez sur **Faire clignoter** pour savoir quelle ampoule est laquelle,
+   puis sur **Ajouter**.
+
+Chaque ampoule devient une lumière avec allumage, luminosité, température de
+blanc et couleur. L'intégration se connecte à la demande et se déconnecte
+après 15 s d'inactivité. L'état est relu toutes les 5 minutes : un
+changement fait dans l'app Lepro ou avec un interrupteur mural apparaît donc
+dans les 5 minutes. La bibliothèque utilisée est publiée sous le nom
+[`lepro-ble`](python/README.md) et s'installe automatiquement.
+
+**N'utilisez pas le pont ESP32 et Home Assistant sur la même ampoule :** une
+ampoule n'accepte qu'une connexion Bluetooth à la fois. Fermer l'app Lepro
+aide aussi. Apple Maison peut ensuite fonctionner via le pont HomeKit de
+Home Assistant.
+
 ## Compatibilité
 
 | Ampoule | Firmware | État |
@@ -46,9 +88,10 @@ pilote les ampoules entièrement sur votre réseau local.
 | Lepro B1 | 2.0.23 | ✅ fonctionne |
 | Autres ampoules Lepro pilotées en Bluetooth par l'app Lepro | ? | probablement, [dites-le-nous](../../issues) |
 
-L'ampoule doit être à portée Bluetooth du pont (même pièce ou pièce voisine).
-**Fermez l'app Lepro** pendant que le pont fonctionne : il garde une
-connexion ouverte avec chaque ampoule.
+L'ampoule doit être à portée Bluetooth du pont, ou de l'adaptateur ou du
+proxy de Home Assistant (même pièce ou pièce voisine). **Fermez l'app Lepro**
+pendant que le pont fonctionne : il garde une connexion ouverte avec chaque
+ampoule. L'intégration Home Assistant est en bêta, voir plus haut.
 
 ## Matériel
 
@@ -160,16 +203,22 @@ firmware/                le pont ESP32 (projet PlatformIO)
   lib/LeproBLE/          bibliothèque réutilisable : protocole (trames, CRC, AES) et client d'ampoule
   src/                   gestion des ampoules, Wi-Fi, page et API web, console
   web/index.html         la page web, intégrée au firmware
+custom_components/lepro_ble/   l'intégration Home Assistant
+hacs.json                métadonnées HACS
+python/                  la bibliothèque Python lepro-ble (PyPI) et son outil en ligne de commande
+tests/                   tests de l'intégration Home Assistant
 ```
 
 La bibliothèque `LeproBLE` ne dépend pas du reste et peut servir dans
-d'autres projets ESP32 (un interrupteur mural, par exemple).
+d'autres projets ESP32 (un interrupteur mural, par exemple). La bibliothèque
+Python `lepro-ble` rend le même service aux projets Python :
+`pip install lepro-ble`.
 
 ## Feuille de route
 
-- Intégration **Home Assistant**, qui utilisera le Bluetooth de Home
+- ✅ Intégration **Home Assistant** (bêta), qui utilise le Bluetooth de Home
   Assistant (ou des proxys Bluetooth ESPHome), sans matériel en plus. Apple
-  Maison fonctionnerait alors via le pont HomeKit de Home Assistant.
+  Maison fonctionne via le pont HomeKit de Home Assistant.
 - Boutons muraux sur pile qui parlent au pont (ESP-NOW).
 - HomeKit directement sur le pont.
 
