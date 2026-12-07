@@ -43,14 +43,14 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
       - name: Cache PlatformIO
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.platformio
@@ -96,7 +96,7 @@ jobs:
       - name: Check the image and the installer manifest
         run: python .github/scripts/check_image.py "$IMAGE" docs/install/manifest.json
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: firmware-${{ steps.version.outputs.version }}
           path: |
@@ -111,9 +111,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: firmware-${{ needs.build.outputs.version }}
 
@@ -155,7 +155,7 @@ jobs:
       group: pages
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # The page serves its own copy of the image: GitHub release downloads
       # have no CORS headers, so the browser could not fetch them directly.
@@ -171,9 +171,9 @@ jobs:
           python .github/scripts/check_image.py "site/$IMAGE" site/manifest.json --set-version "${tag#v}"
           ls -l site
 
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
