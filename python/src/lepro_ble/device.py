@@ -55,6 +55,7 @@ from .protocol import (
     IV_HANDSHAKE,
     NOTIFY_UUID,
     QUERY_PAYLOAD,
+    STATUS_ALREADY_BONDED,
     WRITE_UUID,
     Frame,
     FrameParser,
@@ -77,6 +78,8 @@ _LOGGER = logging.getLogger(__name__)
 HANDSHAKE_TIMEOUT = 3.0  # then carry on without the 0x1001 reply
 REPLY_TIMEOUT = 5.0  # for a 0x1101 acknowledgement or a 0x1103 report
 IDENTIFY_INTERVAL = 0.4
+# An unbonded bulb restarts about 10 s later, which cuts any connection.
+RESTART_TIME = 15.0
 CONNECT_TIMEOUT = 30.0  # connect (all attempts) + subscribe + handshake
 
 # Connection attempts per cycle (bleak-retry-connector's default is 4).
@@ -198,19 +201,37 @@ class LeproDevice:
         """
         async with self._operation():
             reply = await self._exchange(CMD_BOND, BOND_PAYLOAD, CMD_BOND_REPLY)
-            self._check_status(reply, "bond")
+            # Already bonded: for instance the reply to a first try was lost.
+            self._check_status(reply, "bond", ok=(0, STATUS_ALREADY_BONDED))
 
     async def unbond(self) -> None:
         """Make the bulb forget its setup: it blinks blue, like a new one.
 
         It also loses its colour and brightness. Whatever controlled it (the
-        Lepro app too) has to set it up again.
+        Lepro app too) has to set it up again. The bulb restarts about 10 s
+        later: before that, do not bond it again (see `rebond`).
         """
         async with self._operation():
             reply = await self._exchange(CMD_UNBOND, BOND_PAYLOAD, CMD_UNBOND_REPLY)
             self._check_status(reply, "unbond")
             self._state = LeproState()
             self._state_known = self._on_known = False
+
+    async def rebond(self) -> None:
+        """`unbond`, wait for the bulb to restart, then `bond` (about 20 s).
+
+        Takes a bulb over from whatever had set it up. If it fails halfway,
+        the bulb is a new one, to be set up with `bond`.
+        """
+        await self.unbond()
+        async with self._lock:
+            await self._disconnect()
+        await asyncio.sleep(RESTART_TIME)
+        try:
+            await self.bond()
+        except LeproConnectionError as err:
+            _LOGGER.debug("%s: trying to bond again: %s", self.address, err)
+            await self.bond()
 
     async def identify(self) -> None:
         """Blink 3 times (off/on), then leave the bulb as it was."""
@@ -284,9 +305,11 @@ class LeproDevice:
                 self._state_known = True
             self._fire_callbacks()
 
-    def _check_status(self, reply: bytes, text: str) -> None:
+    def _check_status(
+        self, reply: bytes, text: str, ok: tuple[int, ...] = (0,)
+    ) -> None:
         status = int.from_bytes(reply[:4], "big") if len(reply) >= 4 else 0xFFFFFFFF
-        if status != 0:
+        if status not in ok:
             raise LeproCommandError(
                 f"{self.address}: command {text} rejected (status {status})"
             )

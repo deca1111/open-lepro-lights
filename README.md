@@ -72,12 +72,20 @@ set up, and Home Assistant does it when you add the bulb.
   2 seconds, switch it on again, and repeat 3 or 4 times until it blinks
   blue. This removes it from the Lepro app.
 
-Add several bulbs one at a time, to know which one is which. A bulb that is
-already set up and does not blink can also be added without a reset: press
-**Blink** to recognise it, then **Add**.
+Add several bulbs one at a time, to know which one is which.
+
+**No need to reset a bulb that already works with the Lepro app**, either. In
+Home Assistant, press **Blink** to recognise it, then:
+
+- **Add** keeps it in the Lepro app too (only one can be connected at a time);
+- **Unpair and add** removes it from the Lepro app, for Home Assistant only.
+  Check that it is your bulb: a neighbour's can show up too.
 
 If you reset a bulb that is already in Home Assistant, delete it there and
 add it again.
+
+After a few minutes, a bulb stops blinking and lights up warm white. It is still
+waiting: add it as usual.
 
 ### Remove a bulb
 

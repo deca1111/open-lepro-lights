@@ -208,6 +208,7 @@ def _fast(monkeypatch):
     monkeypatch.setattr(device_mod, "REPLY_TIMEOUT", 0.2)
     monkeypatch.setattr(device_mod, "IDENTIFY_INTERVAL", 0.0)
     monkeypatch.setattr(device_mod, "CONNECT_TIMEOUT", 1.0)
+    monkeypatch.setattr(device_mod, "RESTART_TIME", 0.0)
 
 
 @pytest.fixture(autouse=True)
@@ -533,6 +534,26 @@ async def test_bond_refused(dev, connector):
     connector.setup = lambda c: setattr(c, "bond_status", 1)
     with pytest.raises(LeproCommandError, match="status 1"):
         await dev.bond()
+
+
+async def test_bond_already_done(dev, connector):
+    connector.setup = lambda c: setattr(c, "bond_status", 7)
+    await dev.bond()
+
+
+@pytest.mark.parametrize("cut", [False, True])
+async def test_rebond_waits_on_a_new_connection(dev, connector, cut):
+    def setup(client):
+        if cut and len(connector.clients) == 1:  # the bulb restarts late
+            client.fail_writes = True
+
+    connector.setup = setup
+    await dev.rebond()
+    first, last = connector.clients[0], connector.clients[-1]
+    assert [cmd for _, cmd, _ in first.received] == [CMD_SEARCH, CMD_UNBOND]
+    assert not first.is_connected
+    assert [cmd for _, cmd, _ in last.received] == [CMD_SEARCH, CMD_BOND]
+    assert len(connector.clients) == (3 if cut else 2)
 
 
 async def test_unbond(dev, connector):

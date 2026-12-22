@@ -11,10 +11,11 @@
       },
       "bluetooth_confirm": {
         "title": "{name}",
-        "description": "Ampoule {name} ({address}).\n\nVous ne savez pas laquelle c'est ? Faites-la clignoter d'abord, puis ajoutez-la.",
+        "description": "Ampoule {name} ({address}).\n\nVous ne savez pas laquelle c'est ? Faites-la clignoter d'abord.\n\n**Ajouter** la garde aussi dans l'app Lepro, si elle y est. **Désappairer et ajouter** l'en retire : seul Home Assistant la pilotera.",
         "menu_options": {
           "identify": "Faire clignoter",
-          "add": "Ajouter"
+          "add": "Ajouter",
+          "take_over": "Désappairer et ajouter"
         }
       },
       "identify_failed": {
@@ -28,6 +29,15 @@
       "setup_failed": {
         "title": "{name}",
         "description": "L'ampoule {name} ({address}) n'a pas pu être configurée. Vérifiez qu'elle est à portée, puis continuez. Si elle ne clignote plus en bleu, elle est prête : il ne reste qu'à l'ajouter."
+      },
+      "take_over": {
+        "title": "{name}",
+        "description": "⚠️ **L'ampoule {name} ({address}) est-elle bien la vôtre ?** Elle vient de clignoter 3 fois. Celle d'un voisin peut aussi apparaître ici.\n\nSi vous continuez, l'app Lepro, ou ce qui pilote cette ampoule aujourd'hui, la perdra.",
+        "menu_options": {
+          "take_over_confirm": "Oui, c'est la mienne : désappairer et ajouter",
+          "take_over": "Faire clignoter de nouveau",
+          "bluetooth_confirm": "Retour"
+        }
       }
     },
     "error": {
@@ -38,6 +48,9 @@
       "already_configured": "Cette ampoule est déjà ajoutée.",
       "already_in_progress": "Cette ampoule est en cours d'ajout.",
       "no_devices_found": "Aucune nouvelle ampoule Lepro à proximité. Fermez l'app Lepro. Si l'ampoule est déjà dans Home Assistant, supprimez-la d'abord. Puis réinitialisez-la : éteignez-la et rallumez-la 3 ou 4 fois, en attendant 2 secondes à chaque fois, jusqu'à ce qu'elle clignote en bleu, et réessayez."
+    },
+    "progress": {
+      "take_over": "Désappairage de {name} et configuration pour Home Assistant. Cela prend environ 20 secondes : laissez l'ampoule allumée."
     }
   }
 }

@@ -53,6 +53,7 @@ IV_DATA = bytes.fromhex("50e23b111cc0ae8731f5f3e773abc476")
 QUERY_PAYLOAD = b'["d1","d2","d3","d4","d5"]\x00'
 # Of both bond and unbond.
 BOND_PAYLOAD = bytes.fromhex("5a5aa5a500000000")
+STATUS_ALREADY_BONDED = 7
 
 
 def crc16_arc(data: bytes) -> int:

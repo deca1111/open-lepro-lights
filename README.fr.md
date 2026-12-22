@@ -81,13 +81,23 @@ l'ajoutez.
   attendez 2 secondes, rallumez-la, et recommencez 3 ou 4 fois jusqu'à ce
   qu'elle clignote en bleu. Cela la retire de l'app Lepro.
 
-Ajoutez vos ampoules une par une, pour savoir laquelle est laquelle. Une
-ampoule déjà configurée, qui ne clignote pas, peut aussi être ajoutée sans
-réinitialisation : appuyez sur **Faire clignoter** pour la reconnaître, puis
-sur **Ajouter**.
+Ajoutez vos ampoules une par une, pour savoir laquelle est laquelle.
+
+**Une ampoule qui marche déjà avec l'app Lepro peut aussi se passer de
+réinitialisation.** Dans Home Assistant, appuyez sur **Faire clignoter** pour
+la reconnaître, puis :
+
+- **Ajouter** la garde aussi dans l'app Lepro (un seul des deux peut être
+  connecté à la fois) ;
+- **Désappairer et ajouter** la retire de l'app Lepro, pour Home Assistant
+  seulement. Vérifiez que c'est bien la vôtre : celle d'un voisin peut
+  apparaître aussi.
 
 Si vous réinitialisez une ampoule déjà présente dans Home Assistant,
 supprimez-la puis ajoutez-la de nouveau.
+
+Au bout de quelques minutes, une ampoule arrête de clignoter et s'allume en
+blanc chaud. Elle attend toujours : ajoutez-la normalement.
 
 ### Retirer une ampoule
 
