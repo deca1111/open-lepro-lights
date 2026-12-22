@@ -22,6 +22,8 @@ struct Slot {
   int rssi = 0;
   uint32_t lastSeen = 0;   // millis() of the last advertisement received
   uint32_t nextTry = 0;    // next connection attempt
+  lepro::Setup setup = lepro::Setup::Unknown;  // from its advertisements
+  bool justAdded = false;  // by the user, not connected yet: may be set up
   uint8_t blinkSteps = 0;  // > 0 while "Blink" runs
   bool blinkRestore = false;
   uint32_t blinkAt = 0;
@@ -32,6 +34,7 @@ struct Found {  // bulb nearby, not added yet
   uint8_t addrType;
   int rssi;
   uint32_t lastSeen;
+  lepro::Setup setup;
 };
 
 void begin();

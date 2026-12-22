@@ -122,7 +122,9 @@ static String buildState() {
   bool first = true;
   for (const auto& f : bridge::nearby()) {
     js += first ? "" : ",";
-    js += "{\"mac\":\"" + f.mac + "\",\"rssi\":" + String(f.rssi) + "}";
+    js += "{\"mac\":\"" + f.mac + "\",\"rssi\":" + String(f.rssi) +
+          ",\"new\":" + (f.setup == lepro::Setup::New ? "true" : "false") +
+          "}";
     first = false;
   }
   js += "]}";

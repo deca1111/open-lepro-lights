@@ -40,7 +40,10 @@ class LeproBulb {
   const LeproState& state() const { return state_; }
 
   // Connects and starts the handshake. Blocking (<= timeoutMs).
-  bool connect(const NimBLEAddress& addr, uint32_t timeoutMs = 4000);
+  // bond: also set the bulb up (see lepro::Setup::New). Only for a new bulb
+  // that its owner has just added.
+  bool connect(const NimBLEAddress& addr, bool bond = false,
+               uint32_t timeoutMs = 4000);
   void disconnect();
   // Call often: handles replies, detects disconnections.
   void poll();
@@ -80,6 +83,8 @@ class LeproBulb {
   uint16_t mtu_ = 23;
   Link link_ = Link::Offline;
   uint32_t handshakeAt_ = 0;
+  bool bond_ = false;     // set the bulb up after the handshake
+  bool bonding_ = false;  // waiting for the reply
   LeproState state_;
 
   NimBLEClient* client_ = nullptr;

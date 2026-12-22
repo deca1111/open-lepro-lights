@@ -1,7 +1,9 @@
 // The bulbs of the bridge: saved list, discovery, connections.
 //
 // Golden rule: only control the bulbs the user added. In a block of flats,
-// the C3 also sees the neighbours' Lepro bulbs.
+// the C3 also sees the neighbours' Lepro bulbs. In the same way, a new bulb is
+// only set up right after the user added it: one that is reset later (to use it
+// with something else) is left alone until it is removed and added again.
 
 #include <Preferences.h>
 
@@ -9,7 +11,6 @@
 
 namespace bridge {
 
-static const NimBLEUUID SVC_UUID("1e2aa501-7292-4263-a8f1-be907f039a1f");
 static constexpr uint32_t SEEN_FRESH_MS = 10000;   // recent advertisement
 static constexpr uint32_t NEARBY_KEEP_MS = 60000;  // "nearby" list
 static constexpr uint32_t RETRY_MS = 5000;
@@ -27,17 +28,20 @@ struct Seen {
   char mac[18];
   uint8_t type;
   int8_t rssi;
+  lepro::Setup setup;
 };
 static QueueHandle_t seenQueue;
 
 class ScanCallbacks : public NimBLEScanCallbacks {
   void onResult(const NimBLEAdvertisedDevice* d) override {
-    if (d->getName() != "LP" && !d->isAdvertisingService(SVC_UUID)) return;
+    if (d->getName() != "LP") return;
     Seen s;
     strncpy(s.mac, d->getAddress().toString().c_str(), sizeof s.mac);
     s.mac[17] = 0;
     s.type = d->getAddress().getType();
     s.rssi = d->getRSSI();
+    std::string m = d->getManufacturerData();
+    s.setup = lepro::setupState((const uint8_t*)m.data(), m.size());
     xQueueSend(seenQueue, &s, 0);
   }
 };
@@ -91,6 +95,7 @@ bool add(const String& macIn, const String& name) {
   s = Slot();
   s.bulb = new LeproBulb(mac.c_str());
   s.name = name.length() ? cleanName(name) : "Bulb " + String(nSlots + 1);
+  s.justAdded = true;
   // If the scan just saw it, its address is already known.
   for (auto& f : found)
     if (f.mac == mac) {
@@ -98,6 +103,7 @@ bool add(const String& macIn, const String& name) {
       s.addrKnown = true;
       s.lastSeen = f.lastSeen;
       s.rssi = f.rssi;
+      s.setup = f.setup;
     }
   nSlots++;
   save();
@@ -196,17 +202,19 @@ static void handleSeen() {
       slots[i].addrKnown = true;
       slots[i].lastSeen = millis();
       slots[i].rssi = s.rssi;
+      if (s.setup != lepro::Setup::Unknown) slots[i].setup = s.setup;
       continue;
     }
     bool known = false;
     for (auto& f : found)
       if (f.mac == mac) {
         f.rssi = s.rssi;
+        if (s.setup != lepro::Setup::Unknown) f.setup = s.setup;
         f.lastSeen = millis();
         known = true;
       }
     if (!known && found.size() < 12)
-      found.push_back({mac, s.type, s.rssi, millis()});
+      found.push_back({mac, s.type, s.rssi, millis(), s.setup});
   }
 }
 
@@ -228,6 +236,7 @@ void loop() {
     Slot& s = slots[i];
     s.bulb->poll();
     runBlink(s);
+    if (s.bulb->ready()) s.justAdded = false;
     if (s.bulb->link() != LeproBulb::Link::Offline) continue;
     needScan = true;  // a bulb is missing: listen to advertisements
     if (!toConnect && s.addrKnown && millis() - s.lastSeen < SEEN_FRESH_MS &&
@@ -240,7 +249,8 @@ void loop() {
     // The C3 Bluetooth controller cannot scan and connect at the same time:
     // stop the scan while connecting.
     if (scan->isScanning()) scan->stop();
-    if (!toConnect->bulb->connect(toConnect->addr))
+    bool bond = toConnect->justAdded && toConnect->setup == lepro::Setup::New;
+    if (!toConnect->bulb->connect(toConnect->addr, bond))
       toConnect->nextTry = millis() + RETRY_MS;
     return;
   }
