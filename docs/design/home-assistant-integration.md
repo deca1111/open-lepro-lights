@@ -141,8 +141,8 @@ to open source and HACS needs no review.
   - All get the B1 feature set: colour temperature 2700–6500 K and colour.
   - The README says only the B1 (firmware 2.0.23) is tested, and that other
     models may work and should be reported.
-  - Record the `0x1001` device information (at least the firmware version,
-    its last 3 bytes) in the device registry and in diagnostics. Reports
+  - Record the `0x1001` device information (at least the firmware
+    version, see `PROTOCOL.md`) in the device registry and in diagnostics. Reports
     from other models then tell us what they are.
   - No model gating in v1: we do not know the other models yet, and
     gating would block exactly the reports we want.

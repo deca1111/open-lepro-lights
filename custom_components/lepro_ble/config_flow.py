@@ -15,6 +15,7 @@ from typing import Any
 from lepro_ble import (
     ADVERTISED_NAME,
     BLEAK_EXCEPTIONS,
+    LeproCommandError,
     LeproDevice,
     LeproError,
     is_set_up,
@@ -44,6 +45,8 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
         """Initialize the config flow."""
         self._discovery_info: bluetooth.BluetoothServiceInfoBleak | None = None
         self._discovered_devices: dict[str, bluetooth.BluetoothServiceInfoBleak] = {}
+        # The user confirmed that this new bulb is to be set up.
+        self._new_bulb_confirmed = False
 
     async def async_step_bluetooth(
         self, discovery_info: bluetooth.BluetoothServiceInfoBleak
@@ -66,17 +69,10 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
             return await self.async_step_bluetooth_confirm()
 
         current_ids = self._async_current_ids(include_ignore=False)
-        in_progress = {
-            flow["context"].get("unique_id")
-            for flow in self._async_in_progress(include_uninitialized=True)
-        }
         for info in bluetooth.async_discovered_service_info(self.hass, True):
             address = info.address.upper()
-            if (
-                info.name != ADVERTISED_NAME
-                or address in current_ids
-                or address in in_progress
-            ):
+            # Bulbs waiting under "Discovered" are listed too.
+            if info.name != ADVERTISED_NAME or address in current_ids:
                 continue
             self._discovered_devices[address] = info
 
@@ -130,6 +126,7 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
         """Confirm a new bulb. No blink here: it already blinks blue."""
         assert self._discovery_info is not None
         if user_input is not None:
+            self._new_bulb_confirmed = True
             return await self.async_step_add()
         address = self._discovery_info.address.upper()
         placeholders = {"name": bulb_title(address), "address": address}
@@ -178,25 +175,28 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
             },
         )
 
-    async def _async_set_up_bulb(self, address: str) -> bool:
-        """Bond a new bulb. False if it could not be done."""
+    async def _async_set_up_bulb(self, address: str) -> str | None:
+        """Bond a new bulb. Returns the error, or None if it is ready."""
         ble_device = bluetooth.async_ble_device_from_address(
             self.hass, address, connectable=True
         )
         if ble_device is None:
-            return False
+            return "cannot_connect"
         device = LeproDevice(ble_device)
         try:
             await device.bond()
+        except LeproCommandError as err:
+            _LOGGER.debug("%s refused to be set up: %s", address, err)
+            return "setup_rejected"
         except (LeproError, *BLEAK_EXCEPTIONS) as err:
             _LOGGER.debug("Could not set up %s: %s", address, err)
-            return False
+            return "cannot_connect"
         finally:
             await device.stop()
-        return True
+        return None
 
     async def async_step_setup_failed(
-        self, user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None, error: str = "cannot_connect"
     ) -> ConfigFlowResult:
         """Report that the new bulb could not be set up, then try again."""
         assert self._discovery_info is not None
@@ -205,7 +205,7 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
         address = self._discovery_info.address.upper()
         return self.async_show_form(
             step_id="setup_failed",
-            errors={"base": "cannot_connect"},
+            errors={"base": error},
             description_placeholders={
                 "name": bulb_title(address),
                 "address": address,
@@ -220,8 +220,11 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
         address = self._discovery_info.address.upper()
         await self.async_set_unique_id(address, raise_on_progress=False)
         self._abort_if_unique_id_configured()
-        if self._is_new_bulb() and not await self._async_set_up_bulb(address):
-            return await self.async_step_setup_failed()
+        if self._is_new_bulb():
+            if not self._new_bulb_confirmed:  # reset while the menu was open
+                return await self.async_step_new_bulb()
+            if error := await self._async_set_up_bulb(address):
+                return await self.async_step_setup_failed(error=error)
         return self.async_create_entry(
             title=bulb_title(address), data={CONF_ADDRESS: address}
         )

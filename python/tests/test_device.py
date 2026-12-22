@@ -98,7 +98,7 @@ class FakeBulb:
         if not self.is_connected or self.fail_writes:
             raise BleakError("write failed")
         frames = FrameParser().feed(bytes(data))
-        assert len(frames) == 1 and frames[0].crc_ok
+        assert len(frames) == 1
         f = frames[0]
         ALL_CMDS.append(f.cmd)
         assert f.cmd not in FORBIDDEN, f"forbidden command 0x{f.cmd:04x}"

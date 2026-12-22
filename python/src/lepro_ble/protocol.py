@@ -105,7 +105,6 @@ class Frame:
     seq: int
     cmd: int
     payload: bytes
-    crc_ok: bool
     flags: int = FLAGS_SINGLE
 
 
@@ -127,27 +126,16 @@ class FrameParser:
     def feed(self, data: bytes) -> list[Frame]:
         self._buf += data
         frames: list[Frame] = []
-        buf = self._buf
-        while len(buf) >= HEADER_LEN:
-            if buf[2] != MAGIC:
-                del buf[0]
-                continue
-            plen = int.from_bytes(buf[8:10], "big")
-            if plen > MAX_PAYLOAD:
-                del buf[0]
-                continue
-            total = HEADER_LEN + plen
-            if len(buf) < total:
-                break
-            crc_ok = crc16_arc(bytes(buf[2:total])) == int.from_bytes(buf[0:2], "big")
+        while (start := self._next_frame()) is not None:
+            buf = self._buf
+            end = start + HEADER_LEN + int.from_bytes(buf[start + 8 : start + 10], "big")
             frame = Frame(
-                seq=int.from_bytes(buf[4:6], "big"),
-                cmd=int.from_bytes(buf[6:8], "big"),
-                payload=bytes(buf[HEADER_LEN:total]),
-                crc_ok=crc_ok,
-                flags=buf[3],
+                seq=int.from_bytes(buf[start + 4 : start + 6], "big"),
+                cmd=int.from_bytes(buf[start + 6 : start + 8], "big"),
+                payload=bytes(buf[start + HEADER_LEN : end]),
+                flags=buf[start + 3],
             )
-            del buf[:total]
+            del buf[:end]
             if frame.flags in (FLAGS_FIRST, FLAGS_MIDDLE, FLAGS_LAST):
                 joined = self._join(frame)
                 if joined is not None:
@@ -156,11 +144,38 @@ class FrameParser:
                 frames.append(frame)
         return frames
 
+    def _next_frame(self) -> int | None:
+        """Offset of the first complete frame with a good CRC, if any.
+
+        Looks past bad data and past a frame that is still incomplete: its
+        length may be damaged, or one of its chunks lost. Bytes that cannot
+        start a frame are dropped.
+        """
+        buf = self._buf
+        keep: int | None = None  # start of the first frame still incomplete
+        for start in range(len(buf)):
+            if len(buf) - start < HEADER_LEN:
+                if keep is None:
+                    keep = start
+                break
+            if buf[start + 2] != MAGIC:
+                continue
+            plen = int.from_bytes(buf[start + 8 : start + 10], "big")
+            if plen > MAX_PAYLOAD:
+                continue
+            end = start + HEADER_LEN + plen
+            if end > len(buf):
+                if keep is None:
+                    keep = start
+                continue
+            crc = int.from_bytes(buf[start : start + 2], "big")
+            if crc16_arc(bytes(buf[start + 2 : end])) == crc:
+                return start
+        del buf[: len(buf) if keep is None else keep]
+        return None
+
     def _join(self, part: Frame) -> Frame | None:
         """Add a fragment. Returns the message once it is complete."""
-        if not part.crc_ok:
-            self._parts = None
-            return None
         if part.flags == FLAGS_FIRST:
             self._parts = bytearray(part.payload)
             self._parts_total = part.cmd  # total length, in place of the command
@@ -180,7 +195,7 @@ class FrameParser:
         payload, self._parts = bytes(self._parts), None
         if len(payload) != self._parts_total:
             return None
-        return Frame(seq=self._parts_seq, cmd=part.cmd, payload=payload, crc_ok=True)
+        return Frame(seq=self._parts_seq, cmd=part.cmd, payload=payload)
 
 
 def handshake_plain(mtu: int, r: int, epoch: int) -> bytes:

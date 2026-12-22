@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
-from lepro_ble import LeproConnectionError
+from lepro_ble import LeproCommandError, LeproConnectionError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -200,14 +200,14 @@ async def test_user_lists_only_unconfigured(
     mock_device: MagicMock,
     discovered: list[BluetoothServiceInfoBleak],
 ) -> None:
-    """Added bulbs, foreign devices and other flows' bulbs are not listed."""
+    """Added bulbs and foreign devices are not listed."""
     third = "FC:E8:C0:00:00:01"
     fourth = "FC:E8:C0:00:00:02"
     discovered += [
         _service_info(ADDRESS),  # already added
         _service_info(OTHER_ADDRESS),  # free
         _service_info("11:22:33:44:55:66", name="Other"),  # not a Lepro bulb
-        _service_info(third),  # being added in another flow
+        _service_info(third),  # waiting under "Discovered"
         _service_info(fourth),  # free
     ]
     MockConfigEntry(
@@ -221,7 +221,7 @@ async def test_user_lists_only_unconfigured(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
     options = result["data_schema"].schema[CONF_ADDRESS].container
-    assert sorted(options) == sorted([OTHER_ADDRESS, fourth])
+    assert sorted(options) == sorted([OTHER_ADDRESS, third, fourth])
     # Same name as the entry title it will get.
     assert options[OTHER_ADDRESS] == f"Lepro BB:CC ({OTHER_ADDRESS})"
 
@@ -289,15 +289,26 @@ async def test_other_bulbs_are_never_bonded(
     mock_device.bond.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    ("exception", "error"),
+    [
+        (LeproConnectionError("boom"), "cannot_connect"),
+        (LeproCommandError("status 1"), "setup_rejected"),
+    ],
+)
 async def test_new_bulb_failure_can_be_retried(
-    hass: HomeAssistant, mock_device: MagicMock, known_ble_device: None
+    hass: HomeAssistant,
+    mock_device: MagicMock,
+    known_ble_device: None,
+    exception: Exception,
+    error: str,
 ) -> None:
     """A failed setup creates nothing and lets the user try again."""
-    mock_device.bond.side_effect = LeproConnectionError("boom")
+    mock_device.bond.side_effect = exception
     result = await _discover_new_bulb(hass)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "setup_failed"
-    assert result["errors"] == {"base": "cannot_connect"}
+    assert result["errors"] == {"base": error}
     mock_device.stop.assert_awaited_once()
     assert not hass.config_entries.async_entries(DOMAIN)
 
@@ -340,6 +351,12 @@ async def test_latest_advertisement_decides(
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], choice
         )
+        if bonds:  # never without the new bulb's own confirmation
+            assert result["step_id"] == "new_bulb"
+            mock_device.bond.assert_not_called()
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], {}
+            )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert mock_device.bond.await_count == bonds
 

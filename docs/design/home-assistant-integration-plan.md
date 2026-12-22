@@ -39,6 +39,7 @@ PyPI library `lepro-ble`.
   `custom_components/lepro_ble/manifest.json` (`version`, and
   `requirements: ["lepro-ble==0.3.0"]`).
 - Never send `0x1002` (bond) or `0x1004` (unbind), never touch Wi-Fi or OTA.
+  *Superseded on 2026-12-22 for `0x1002`: see the anti-goals of the design.*
 - Colour temperature is 2700–6500 K, mapped linearly to `d4` 0–1000
   (0 = warm).
 - Brightness for `d3` and the `V` of `d5` is 10–1000.

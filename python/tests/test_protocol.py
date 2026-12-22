@@ -46,7 +46,7 @@ def test_parser_split():
     p = FrameParser()
     assert p.feed(VECTOR[:7]) == []
     frames = p.feed(VECTOR[7:])
-    assert len(frames) == 1 and frames[0].crc_ok
+    assert len(frames) == 1
     assert frames[0].seq == 0x30 and frames[0].cmd == 0x1100
 
 
@@ -56,13 +56,13 @@ def test_parser_two_in_one():
 
 def test_parser_resync():
     frames = FrameParser().feed(b"\x00\x01\x02" + VECTOR)
-    assert len(frames) == 1 and frames[0].crc_ok
+    assert len(frames) == 1
 
 
 def test_parser_oversize():
     bad = bytes([0, 0, 0x5A, 0x50, 0, 1, 0x11, 0, 0x04, 0x01])
     frames = FrameParser().feed(bad + VECTOR)
-    assert len(frames) == 1 and frames[0].crc_ok
+    assert len(frames) == 1
 
 
 def test_json_builders():
@@ -118,7 +118,7 @@ def test_fragments_are_joined():
     parser = FrameParser()
     assert [f for part in FRAGMENTS[:-1] for f in parser.feed(part)] == []
     (frame,) = parser.feed(FRAGMENTS[-1])
-    assert (frame.cmd, frame.seq, frame.crc_ok) == (0x1001, 1, True)
+    assert (frame.cmd, frame.seq) == (0x1001, 1)
     assert frame.payload == b"".join(part[10:] for part in FRAGMENTS)
     assert len(frame.payload) == 0x50
 
@@ -157,3 +157,23 @@ def test_is_set_up_unknown():
     assert is_set_up({0x504C: b""}) is None
     assert is_set_up({0x504C: b"\x20\x02"}) is None
     assert is_set_up({0x504C: b"\x60" + bytes(12)}) is None
+
+
+@pytest.mark.parametrize("length", [0x0000, 0x003A, 0x020A, 0xFFFF])
+def test_corrupt_length_does_not_eat_the_next_frames(length):
+    bad = bytearray(VECTOR)
+    bad[8:10] = length.to_bytes(2, "big")
+    parser = FrameParser()
+    assert len([f for part in [bytes(bad)] + [VECTOR] * 5 for f in parser.feed(part)]) == 5
+
+
+def test_lost_chunk_does_not_eat_the_next_frame():
+    parser = FrameParser()
+    assert parser.feed(VECTOR[:20]) == []  # its last 6 bytes never come
+    assert len(parser.feed(VECTOR)) == 1
+
+
+def test_byte_by_byte():
+    parser = FrameParser()
+    stream = b"\x00\x5a" + VECTOR + VECTOR
+    assert len([f for b in stream for f in parser.feed(bytes([b]))]) == 2

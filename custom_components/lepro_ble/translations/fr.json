@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Ajouter une ampoule Lepro",
-        "description": "Choisissez l'ampoule à ajouter. Les ampoules déjà ajoutées ne sont pas listées.\n\nIl en manque une ? Réinitialisez-la : éteignez-la et rallumez-la 3 ou 4 fois, en attendant 2 secondes à chaque fois, jusqu'à ce qu'elle clignote en bleu. Puis recommencez.",
+        "description": "Choisissez l'ampoule à ajouter. Les ampoules déjà ajoutées ne sont pas listées.\n\nIl en manque une ? Si elle est déjà dans Home Assistant, supprimez-la d'abord. Puis réinitialisez-la : éteignez-la et rallumez-la 3 ou 4 fois, en attendant 2 secondes à chaque fois, jusqu'à ce qu'elle clignote en bleu, et recommencez.",
         "data": {
           "address": "Ampoule"
         }
@@ -27,16 +27,17 @@
       },
       "setup_failed": {
         "title": "{name}",
-        "description": "L'ampoule {name} ({address}) n'a pas pu être configurée. Vérifiez qu'elle clignote toujours en bleu et qu'elle est à portée, puis continuez pour réessayer."
+        "description": "L'ampoule {name} ({address}) n'a pas pu être configurée. Vérifiez qu'elle est à portée, puis continuez. Si elle ne clignote plus en bleu, elle est prête : il ne reste qu'à l'ajouter."
       }
     },
     "error": {
-      "cannot_connect": "Impossible de se connecter à l'ampoule. Vérifiez qu'elle est alimentée et à portée."
+      "cannot_connect": "Impossible de se connecter à l'ampoule. Vérifiez qu'elle est alimentée et à portée.",
+      "setup_rejected": "L'ampoule a refusé la configuration. Réinitialisez-la jusqu'à ce qu'elle clignote en bleu, puis réessayez."
     },
     "abort": {
       "already_configured": "Cette ampoule est déjà ajoutée.",
       "already_in_progress": "Cette ampoule est en cours d'ajout.",
-      "no_devices_found": "Aucune nouvelle ampoule Lepro à proximité. Fermez l'app Lepro. Si l'ampoule n'apparaît toujours pas, réinitialisez-la : éteignez-la et rallumez-la 3 ou 4 fois, en attendant 2 secondes à chaque fois, jusqu'à ce qu'elle clignote en bleu. Puis réessayez."
+      "no_devices_found": "Aucune nouvelle ampoule Lepro à proximité. Fermez l'app Lepro. Si l'ampoule est déjà dans Home Assistant, supprimez-la d'abord. Puis réinitialisez-la : éteignez-la et rallumez-la 3 ou 4 fois, en attendant 2 secondes à chaque fois, jusqu'à ce qu'elle clignote en bleu, et réessayez."
     }
   }
 }

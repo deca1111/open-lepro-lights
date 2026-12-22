@@ -490,9 +490,6 @@ class LeproDevice:
                 )
 
     def _handle_frame(self, frame: Frame) -> None:
-        if not frame.crc_ok:
-            _LOGGER.debug("%s: bad CRC on 0x%04x", self.address, frame.cmd)
-            return
         if frame.flags != FLAGS_SINGLE:
             # Fragments are joined by the parser: anything else is unknown.
             _LOGGER.debug(

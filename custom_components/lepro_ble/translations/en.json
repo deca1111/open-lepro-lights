@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Add a Lepro bulb",
-        "description": "Choose the bulb to add. Bulbs already added are not listed.\n\nBulb missing? Reset it: switch it off and on 3 or 4 times, waiting 2 seconds each time, until it blinks blue. Then start again.",
+        "description": "Choose the bulb to add. Bulbs already added are not listed.\n\nBulb missing? If it is already in Home Assistant, delete it there first. Then reset it: switch it off and on 3 or 4 times, waiting 2 seconds each time, until it blinks blue, and start again.",
         "data": {
           "address": "Bulb"
         }
@@ -27,16 +27,17 @@
       },
       "setup_failed": {
         "title": "{name}",
-        "description": "The bulb {name} ({address}) could not be set up. Check that it is still blinking blue and within range, then continue to try again."
+        "description": "The bulb {name} ({address}) could not be set up. Check that it is within range, then continue. If it no longer blinks blue, it is ready and you only have to add it."
       }
     },
     "error": {
-      "cannot_connect": "Could not connect to the bulb. Check that it is powered and within range."
+      "cannot_connect": "Could not connect to the bulb. Check that it is powered and within range.",
+      "setup_rejected": "The bulb refused to be set up. Reset it until it blinks blue, then try again."
     },
     "abort": {
       "already_configured": "This bulb is already added.",
       "already_in_progress": "This bulb is already being added.",
-      "no_devices_found": "No new Lepro bulb found nearby. Close the Lepro app. If the bulb is still missing, reset it: switch it off and on 3 or 4 times, waiting 2 seconds each time, until it blinks blue. Then try again."
+      "no_devices_found": "No new Lepro bulb found nearby. Close the Lepro app. If the bulb is already in Home Assistant, delete it there first. Then reset it: switch it off and on 3 or 4 times, waiting 2 seconds each time, until it blinks blue, and try again."
     }
   }
 }
