@@ -11,6 +11,7 @@ from lepro_ble.protocol import (
     encrypt,
     firmware_version,
     handshake_plain,
+    is_set_up,
     parse_mac,
     power_json,
     session_key,
@@ -92,4 +93,67 @@ def test_parse_report():
 
 
 def test_firmware_version():
-    assert firmware_version(b"\x00" * 77 + b"\x02\x00\x17") == "2.0.23"
+    # End of the real device information of a B1: the version is not last.
+    assert firmware_version(b"\x00" * 65 + bytes.fromhex("01020017010000")) == "2.0.23"
+    assert firmware_version(b"\x02\x00\x17") is None
+
+
+# Real 0x1001 reply of a B1 when the handshake announces an MTU of 23.
+FRAGMENTS = [
+    bytes.fromhex(h)
+    for h in (
+        "c5955a5100010050000a4b9436f8336c407f12bb",
+        "d4285a5200021001000a0fd36d011edcdd023e44",
+        "5d9c5a5200031001000a87b91f762a391fc9420e",
+        "3e485a5200041001000ae5596d0c52c408208a05",
+        "15d55a5200051001000a96037b05e8d0b191ef5a",
+        "c1b85a5200061001000a16b092506193b88cf6e6",
+        "5edb5a5200071001000ad02ca2cf1f65d9aba23c",
+        "3f5a5a5300081001000a80c24258fec0fa986344",
+    )
+]
+
+
+def test_fragments_are_joined():
+    parser = FrameParser()
+    assert [f for part in FRAGMENTS[:-1] for f in parser.feed(part)] == []
+    (frame,) = parser.feed(FRAGMENTS[-1])
+    assert (frame.cmd, frame.seq, frame.crc_ok) == (0x1001, 1, True)
+    assert frame.payload == b"".join(part[10:] for part in FRAGMENTS)
+    assert len(frame.payload) == 0x50
+
+
+def test_single_frame_between_fragments():
+    stream = b"".join(FRAGMENTS[:3]) + VECTOR + b"".join(FRAGMENTS[3:])
+    assert [f.cmd for f in FrameParser().feed(stream)] == [0x1100, 0x1001]
+
+
+def test_lost_fragment_drops_the_message_only():
+    parser = FrameParser()
+    assert parser.feed(b"".join(FRAGMENTS[:3] + FRAGMENTS[4:])) == []
+    assert [f.cmd for f in parser.feed(b"".join(FRAGMENTS) + VECTOR)] == [0x1001, 0x1100]
+
+
+def test_corrupt_fragment_drops_the_message():
+    bad = bytearray(FRAGMENTS[4])
+    bad[-1] ^= 1
+    parts = [*FRAGMENTS[:4], bytes(bad), *FRAGMENTS[5:]]
+    assert FrameParser().feed(b"".join(parts)) == []
+
+
+def test_orphan_fragments_are_ignored():
+    assert FrameParser().feed(b"".join(FRAGMENTS[1:])) == []
+
+
+def test_is_set_up():
+    # Real advertisements of the same B1, before and after bonding.
+    assert is_set_up({0x504C: bytes.fromhex("200201fce8c0116d1600000035")}) is False
+    assert is_set_up({0x504C: bytes.fromhex("a00201fce8c0116d1600000035")}) is True
+
+
+def test_is_set_up_unknown():
+    assert is_set_up({}) is None
+    assert is_set_up({0x1234: b"\x20" * 13}) is None
+    assert is_set_up({0x504C: b""}) is None
+    assert is_set_up({0x504C: b"\x20\x02"}) is None
+    assert is_set_up({0x504C: b"\x60" + bytes(12)}) is None

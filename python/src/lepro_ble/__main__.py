@@ -1,4 +1,4 @@
-"""Command line tool: `python -m lepro_ble scan | on | off | white | colour | query | identify`."""
+"""Command line tool: `python -m lepro_ble scan | on | off | white | colour | query | identify | bond`."""
 
 from __future__ import annotations
 
@@ -12,9 +12,10 @@ from bleak import BleakScanner
 
 from .device import LeproDevice
 from .exceptions import BLEAK_EXCEPTIONS, LeproError
+from .protocol import ADVERTISED_NAME, is_set_up
 
-ADVERTISED_NAME = "LP"
 FIND_TIMEOUT = 10.0  # seconds to look for the bulb before giving up
+BOND_SCAN_TIME = 5.0  # seconds; long enough to get its full advertisement
 
 
 def _ranged(low: int, high: int):
@@ -50,13 +51,14 @@ def build_parser() -> argparse.ArgumentParser:
     with_address("off", "turn the bulb off")
     white = with_address("white", "white mode")
     white.add_argument("bright", type=_ranged(10, 1000))
-    white.add_argument("temp", type=_ranged(0, 1000), help="0 (warm?) to 1000 (cool?)")
+    white.add_argument("temp", type=_ranged(0, 1000), help="0 (warm) to 1000 (cool)")
     colour = with_address("colour", "colour mode")
     colour.add_argument("hue", type=_ranged(0, 360))
     colour.add_argument("sat", type=_ranged(0, 1000))
     colour.add_argument("val", type=_ranged(0, 1000))
     with_address("query", "read and print the bulb state")
     with_address("identify", "blink the bulb 3 times")
+    with_address("bond", "set up a new or reset bulb (blinking blue), without the Lepro app")
     return parser
 
 
@@ -71,13 +73,34 @@ async def _scan(seconds: float) -> None:
         print(f"  service UUIDs: {list(adv.service_uuids)}")
         data = {hex(k): v.hex() for k, v in adv.manufacturer_data.items()}
         print(f"  manufacturer data: {data}")
+        ready = {True: "yes", False: "no (new or reset: use `bond`)", None: "unknown"}
+        print(f"  set up: {ready[is_set_up(adv.manufacturer_data)]}")
     print(f"OK, {count} device(s) named {ADVERTISED_NAME!r}")
 
 
+async def _find_new_bulb(address: str):
+    """Find a bulb waiting to be set up; refuse one that already is."""
+    found = await BleakScanner.discover(timeout=BOND_SCAN_TIME, return_adv=True)
+    for device, adv in found.values():
+        if device.address.upper() == address.upper():
+            if is_set_up(adv.manufacturer_data) is not False:
+                raise LeproError(
+                    f"{address} is not waiting to be set up: only a new or reset "
+                    "bulb (blinking blue) can be bonded"
+                )
+            return device
+    return None
+
+
 async def _drive(args: argparse.Namespace) -> None:
-    ble_device = await BleakScanner.find_device_by_address(args.address, timeout=FIND_TIMEOUT)
+    if args.command == "bond":
+        ble_device = await _find_new_bulb(args.address)
+    else:
+        ble_device = await BleakScanner.find_device_by_address(
+            args.address, timeout=FIND_TIMEOUT
+        )
     if ble_device is None:
-        raise LeproError(f"{args.address} not found after {FIND_TIMEOUT:g} s (bulb in range?)")
+        raise LeproError(f"{args.address} not found (bulb powered and in range?)")
     device = LeproDevice(ble_device, max_mtu=args.mtu)
     try:
         detail = ""
@@ -93,6 +116,8 @@ async def _drive(args: argparse.Namespace) -> None:
             detail = f" {await device.update()}"
         elif args.command == "identify":
             await device.identify()
+        elif args.command == "bond":
+            await device.bond()
         print(f"OK {args.command}{detail} (firmware {device.firmware_version})")
     finally:
         await device.stop()

@@ -19,6 +19,20 @@ Requires Python 3.13 or newer and a Bluetooth adapter, on Linux or Windows.
 macOS is not supported: bleak only gives UUIDs there, and the bulb's keys
 are derived from its real MAC address.
 
+## New or reset bulbs
+
+A bulb that blinks blue is waiting to be set up. Until then it does not
+report its state and may refuse commands. Set it up once, without the Lepro
+app:
+
+```sh
+python -m lepro_ble bond --address AA:BB:CC:DD:EE:FF
+```
+
+In Python, `is_set_up(advertisement.manufacturer_data)` is `False` for such a
+bulb; then call `await bulb.bond()`. To reset a bulb, switch it off and on 3
+or 4 times, waiting 2 seconds each time, until it blinks blue.
+
 ## Example
 
 ```python
@@ -33,7 +47,7 @@ async def main() -> None:
     bulb = LeproDevice(ble_device)
     try:
         await bulb.turn_on()
-        await bulb.set_white(800, 0)          # brightness 10..1000, temperature 0..1000
+        await bulb.set_white(800, 0)          # brightness 10..1000, temperature 0 (warm)..1000
         await bulb.set_colour(120, 1000, 800) # hue 0..360, saturation, value 0..1000
         print(await bulb.update())            # read the real state of the bulb
     finally:
@@ -57,6 +71,7 @@ python -m lepro_ble on  --address AA:BB:CC:DD:EE:FF
 python -m lepro_ble off --address AA:BB:CC:DD:EE:FF
 python -m lepro_ble white 800 0 --address AA:BB:CC:DD:EE:FF    # brightness, temperature
 python -m lepro_ble colour 120 1000 800 --address AA:BB:CC:DD:EE:FF  # hue, saturation, value
+python -m lepro_ble bond     --address AA:BB:CC:DD:EE:FF       # set up a new bulb
 python -m lepro_ble query    --address AA:BB:CC:DD:EE:FF
 python -m lepro_ble identify --address AA:BB:CC:DD:EE:FF       # blink 3 times
 ```
@@ -72,8 +87,8 @@ The frame format, encryption and commands are documented in
 ## Safety
 
 The library only sends the commands needed to read and set the light. It
-never sends bond/unbind commands and does not touch the bulb's Wi-Fi or
-firmware update (OTA) settings.
+bonds a bulb only when you call `bond()`, never unbinds one, and does not
+touch the bulb's Wi-Fi or firmware update (OTA) settings.
 
 ## License
 

@@ -12,7 +12,8 @@ commands that were queued behind a failed cycle get its error at once
 instead of each retrying it.
 
 Only the handshake (0x1000), set (0x1100) and query (0x1102) commands are
-ever sent: never bond (0x1002) or unbind (0x1004), never Wi-Fi or OTA.
+sent, plus bond (0x1002) when `bond()` is called. Never unbind (0x1004),
+never Wi-Fi or OTA.
 """
 
 from __future__ import annotations
@@ -37,7 +38,10 @@ from .exceptions import (
 )
 from .models import LeproState, parse_report
 from .protocol import (
+    BOND_PAYLOAD,
     CMD_ACK,
+    CMD_BOND,
+    CMD_BOND_REPLY,
     CMD_DEVINFO,
     CMD_DEVINFO_ALT,
     CMD_DP_QUERY,
@@ -184,6 +188,17 @@ class LeproDevice:
             await self._exchange(CMD_DP_QUERY, QUERY_PAYLOAD, CMD_DP_REPORT)
         return self._state
 
+    async def bond(self) -> None:
+        """Set up a new or reset bulb (blinking blue), as the Lepro app does.
+
+        Until then the bulb does not report its state and may refuse
+        commands. Only for a bulb whose advertisement says it is not set up
+        (`is_set_up`), and only when its owner asks for it.
+        """
+        async with self._operation():
+            reply = await self._exchange(CMD_BOND, BOND_PAYLOAD, CMD_BOND_REPLY)
+            self._check_status(reply, "bond")
+
     async def identify(self) -> None:
         """Blink 3 times (off/on), then leave the bulb as it was."""
         if not self._on_known:
@@ -248,18 +263,20 @@ class LeproDevice:
     async def _set(self, payload: bytes, *, full: bool = False) -> None:
         async with self._operation():
             ack = await self._exchange(CMD_DP_SET, payload, CMD_ACK)
-            status = int.from_bytes(ack[:4], "big") if len(ack) >= 4 else 0xFFFFFFFF
-            if status != 0:
-                text = payload.rstrip(b"\x00").decode()
-                raise LeproCommandError(
-                    f"{self.address}: command {text} rejected (status {status})"
-                )
+            self._check_status(ack, payload.rstrip(b"\x00").decode())
             # Optimistic state: our own JSON reads like a report.
             self._state = parse_report(payload, self._state)
             self._on_known = True
             if full:
                 self._state_known = True
             self._fire_callbacks()
+
+    def _check_status(self, reply: bytes, text: str) -> None:
+        status = int.from_bytes(reply[:4], "big") if len(reply) >= 4 else 0xFFFFFFFF
+        if status != 0:
+            raise LeproCommandError(
+                f"{self.address}: command {text} rejected (status {status})"
+            )
 
     def _raise_if_stopped(self) -> None:
         if self._stopped:
@@ -383,6 +400,8 @@ class LeproDevice:
         self._seq = 1
         r = secrets.randbits(32)
         self._session_key = session_key(self._mac, r)
+        # Before subscribing: acquiring it may need the notify characteristic.
+        await self._acquire_mtu(client)
         try:
             await client.start_notify(
                 NOTIFY_UUID, lambda _char, data: self._on_notify(client, _char, data)
@@ -390,7 +409,6 @@ class LeproDevice:
         except BLEAK_EXCEPTIONS as err:
             raise LeproConnectionError(f"{self.address}: cannot subscribe: {err!r}") from err
 
-        await self._acquire_mtu(client)
         mtu = client.mtu_size
         if self._max_mtu is not None:
             mtu = min(mtu, self._max_mtu)  # never more than the link has
@@ -476,7 +494,7 @@ class LeproDevice:
             _LOGGER.debug("%s: bad CRC on 0x%04x", self.address, frame.cmd)
             return
         if frame.flags != FLAGS_SINGLE:
-            # Multi-frame messages are not documented: note any sign of one.
+            # Fragments are joined by the parser: anything else is unknown.
             _LOGGER.debug(
                 "%s: frame 0x%04x with flags 0x%02x (expected 0x%02x)",
                 self.address,

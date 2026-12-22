@@ -3,10 +3,15 @@
 Frame: [CRC16 BE][5A][flags][seq BE][cmd BE][len BE][payload]. The CRC
 (CRC-16/ARC) covers everything after itself. Payloads are AES-128-CBC with
 PKCS#7 padding.
+
+With a small MTU the bulb splits a message into fragments, each one a frame
+with its own CRC: flags 0x51 (first, with the total payload length in place
+of the command), 0x52 (middle), 0x53 (last). `seq` goes up by one each time.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from cryptography.hazmat.primitives import padding
@@ -16,8 +21,15 @@ SERVICE_UUID = "1e2aa501-7292-4263-a8f1-be907f039a1f"
 WRITE_UUID = "1e2aa502-7292-4263-a8f1-be907f039a1f"
 NOTIFY_UUID = "1e2aa503-7292-4263-a8f1-be907f039a1f"
 
+# What the bulb advertises: not its GATT service, but this short UUID.
+ADVERTISED_NAME = "LP"
+ADVERTISED_SERVICE_UUID = "0000a501-0000-1000-8000-00805f9b34fb"
+MANUFACTURER_ID = 0x504C
+
 CMD_SEARCH = 0x1000
 CMD_DEVINFO = 0x1001
+CMD_BOND = 0x1002
+CMD_BOND_REPLY = 0x1003
 CMD_DEVINFO_ALT = 0x1005
 CMD_DP_SET = 0x1100
 CMD_ACK = 0x1101
@@ -28,6 +40,9 @@ CMD_LOG = 0x2000
 HEADER_LEN = 10
 MAGIC = 0x5A
 FLAGS_SINGLE = 0x50
+FLAGS_FIRST = 0x51
+FLAGS_MIDDLE = 0x52
+FLAGS_LAST = 0x53
 MAX_PAYLOAD = 1024
 
 _BASE = bytes.fromhex("34aeb43522130ecff4d2525e6c290bf9")
@@ -35,6 +50,7 @@ IV_HANDSHAKE = bytes.fromhex("2c7eefe2947e635de09c73bd32edf3e3")
 IV_DATA = bytes.fromhex("50e23b111cc0ae8731f5f3e773abc476")
 
 QUERY_PAYLOAD = b'["d1","d2","d3","d4","d5"]\x00'
+BOND_PAYLOAD = bytes.fromhex("5a5aa5a500000000")
 
 
 def crc16_arc(data: bytes) -> int:
@@ -90,14 +106,23 @@ class Frame:
     cmd: int
     payload: bytes
     crc_ok: bool
-    flags: int = FLAGS_SINGLE  # 0x50 = single frame; other values are undocumented
+    flags: int = FLAGS_SINGLE
 
 
 class FrameParser:
-    """Reassembles frames from a stream of notification chunks."""
+    """Reassembles messages from a stream of notification chunks.
+
+    A fragmented message comes out as one Frame, with the `seq` of its first
+    fragment. If a fragment is lost or corrupt, the whole message is dropped.
+    """
 
     def __init__(self) -> None:
         self._buf = bytearray()
+        # Fragmented message being received.
+        self._parts: bytearray | None = None
+        self._parts_total = 0
+        self._parts_seq = 0
+        self._next_seq = 0
 
     def feed(self, data: bytes) -> list[Frame]:
         self._buf += data
@@ -115,17 +140,47 @@ class FrameParser:
             if len(buf) < total:
                 break
             crc_ok = crc16_arc(bytes(buf[2:total])) == int.from_bytes(buf[0:2], "big")
-            frames.append(
-                Frame(
-                    seq=int.from_bytes(buf[4:6], "big"),
-                    cmd=int.from_bytes(buf[6:8], "big"),
-                    payload=bytes(buf[HEADER_LEN:total]),
-                    crc_ok=crc_ok,
-                    flags=buf[3],
-                )
+            frame = Frame(
+                seq=int.from_bytes(buf[4:6], "big"),
+                cmd=int.from_bytes(buf[6:8], "big"),
+                payload=bytes(buf[HEADER_LEN:total]),
+                crc_ok=crc_ok,
+                flags=buf[3],
             )
             del buf[:total]
+            if frame.flags in (FLAGS_FIRST, FLAGS_MIDDLE, FLAGS_LAST):
+                joined = self._join(frame)
+                if joined is not None:
+                    frames.append(joined)
+            else:
+                frames.append(frame)
         return frames
+
+    def _join(self, part: Frame) -> Frame | None:
+        """Add a fragment. Returns the message once it is complete."""
+        if not part.crc_ok:
+            self._parts = None
+            return None
+        if part.flags == FLAGS_FIRST:
+            self._parts = bytearray(part.payload)
+            self._parts_total = part.cmd  # total length, in place of the command
+            self._parts_seq = part.seq
+            self._next_seq = (part.seq + 1) & 0xFFFF
+            return None
+        if self._parts is None or part.seq != self._next_seq:
+            self._parts = None
+            return None
+        self._parts += part.payload
+        self._next_seq = (part.seq + 1) & 0xFFFF
+        if len(self._parts) > self._parts_total:
+            self._parts = None
+            return None
+        if part.flags != FLAGS_LAST:
+            return None
+        payload, self._parts = bytes(self._parts), None
+        if len(payload) != self._parts_total:
+            return None
+        return Frame(seq=self._parts_seq, cmd=part.cmd, payload=payload, crc_ok=True)
 
 
 def handshake_plain(mtu: int, r: int, epoch: int) -> bytes:
@@ -166,6 +221,23 @@ def parse_mac(text: str) -> bytes:
         raise ValueError(f"invalid MAC address: {text!r}") from err
 
 
-def firmware_version(devinfo: bytes) -> str:
-    """Last three bytes of the device information, e.g. 02 00 17 -> 2.0.23."""
-    return ".".join(str(b) for b in devinfo[-3:])
+def firmware_version(devinfo: bytes) -> str | None:
+    """Three bytes near the end of the device information: 02 00 17 -> 2.0.23.
+
+    Three more bytes follow it (01 00 00 on a B1), of unknown meaning.
+    """
+    if len(devinfo) < 6:
+        return None
+    return ".".join(str(b) for b in devinfo[-6:-3])
+
+
+def is_set_up(manufacturer_data: Mapping[int, bytes]) -> bool | None:
+    """Whether an advertising bulb is already set up (bonded).
+
+    False: new or reset, blinking blue, to be bonded before use. None: the
+    advertisement does not say, or is not one we know.
+    """
+    data = manufacturer_data.get(MANUFACTURER_ID, b"")
+    if len(data) < 9:  # flags, 2 bytes, MAC address
+        return None
+    return {0x20: False, 0xA0: True}.get(data[0])

@@ -20,6 +20,8 @@ from lepro_ble import (
 )
 from lepro_ble.protocol import (
     CMD_ACK,
+    CMD_BOND,
+    CMD_BOND_REPLY,
     CMD_DEVINFO,
     CMD_DP_QUERY,
     CMD_DP_REPORT,
@@ -42,8 +44,8 @@ from lepro_ble.protocol import (
 )
 
 MAC = "FC:E8:C0:11:6D:16"
-FORBIDDEN = (0x1002, 0x1004)  # bond, unbind
-DEVINFO = bytes(77) + b"\x02\x00\x17"
+FORBIDDEN = (0x1004,)  # unbind
+DEVINFO = bytes(65) + bytes.fromhex("01020017010000")
 REPORT = b'{"d1":true,"d2":1,"d3":300,"d4":200,"d5":"00780064012C"}\x00'
 
 # Real values, read before the fixtures shorten them.
@@ -81,9 +83,13 @@ class FakeBulb:
         self.reports: list[bytes] = [REPORT]
         self.report_flags = FLAGS_SINGLE
         self.announced_mtu: int | None = None  # MTU - 3 + 3, from the handshake
+        self.bond_status: int | None = 0  # None: no reply
+        self.fragment = False  # split replies in 10-byte fragments
+        self.mtu_at_notify: int | None = None
 
     async def start_notify(self, uuid, callback) -> None:
         assert uuid == NOTIFY_UUID
+        self.mtu_at_notify = self.mtu_size
         self.notify_cb = callback
 
     async def write_gatt_char(self, uuid, data, response=False) -> None:
@@ -121,6 +127,10 @@ class FakeBulb:
                 )
             else:
                 self._notify(CMD_ACK, status)
+        elif f.cmd == CMD_BOND:
+            assert plain == bytes.fromhex("5a5aa5a500000000")
+            if self.bond_status is not None:
+                self._notify(CMD_BOND_REPLY, self.bond_status.to_bytes(4, "big"))
         elif f.cmd == CMD_DP_QUERY:
             assert plain == QUERY_PAYLOAD
             for report in self.reports:
@@ -132,8 +142,17 @@ class FakeBulb:
             return
         self.seq += 1
         flags = self.report_flags if cmd == CMD_DP_REPORT else FLAGS_SINGLE
-        frame = build_frame(self.seq, cmd, encrypt(self.key, IV_DATA, plain), flags)
+        payload = encrypt(self.key, IV_DATA, plain)
         loop = asyncio.get_running_loop()
+        if self.fragment:
+            parts = [payload[i : i + 10] for i in range(0, len(payload), 10)]
+            for i, part in enumerate(parts):
+                flags = 0x51 if i == 0 else 0x53 if i == len(parts) - 1 else 0x52
+                field = len(payload) if i == 0 else cmd  # total length, then command
+                frame = build_frame(self.seq + i, field, part, flags)
+                loop.call_soon(self.notify_cb, None, bytearray(frame))
+            return
+        frame = build_frame(self.seq, cmd, payload, flags)
         for i in range(0, len(frame), 20):
             loop.call_soon(self.notify_cb, None, bytearray(frame[i : i + 20]))
 
@@ -190,10 +209,13 @@ def _fast(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _no_bond():
+def _no_unasked_bond(request):
+    """Only the tests of bond() may see a bond command."""
     start = len(ALL_CMDS)
     yield
-    assert not set(ALL_CMDS[start:]) & set(FORBIDDEN)
+    sent = set(ALL_CMDS[start:])
+    assert not sent & set(FORBIDDEN)
+    assert CMD_BOND not in sent or "bond" in request.node.name
 
 
 @pytest.fixture
@@ -487,7 +509,7 @@ async def test_stop_disconnects(dev, connector):
     assert connector.client.is_connected is False
 
 
-async def test_never_sends_bond(dev, connector):
+async def test_light_commands_only(dev, connector):
     await dev.turn_on()
     await dev.set_white(500, 500)
     await dev.set_colour(120, 1000, 1000)
@@ -496,7 +518,26 @@ async def test_never_sends_bond(dev, connector):
     await dev.stop()
     sent = {cmd for _, cmd, _ in connector.client.received}
     assert sent == {CMD_SEARCH, CMD_DP_SET, CMD_DP_QUERY}
-    assert not set(ALL_CMDS) & set(FORBIDDEN)
+
+
+# Setting up a new bulb.
+
+
+async def test_bond(dev, connector):
+    await dev.bond()
+    assert [cmd for _, cmd, _ in connector.client.received] == [CMD_SEARCH, CMD_BOND]
+
+
+async def test_bond_refused(dev, connector):
+    connector.setup = lambda c: setattr(c, "bond_status", 1)
+    with pytest.raises(LeproCommandError, match="status 1"):
+        await dev.bond()
+
+
+async def test_bond_without_reply(dev, connector):
+    connector.setup = lambda c: setattr(c, "bond_status", None)
+    with pytest.raises(LeproConnectionError, match="0x1003"):
+        await dev.bond()
 
 
 # Unreachable bulb: fail fast, never hang (final review A).
@@ -698,6 +739,16 @@ async def test_bluez_mtu_is_acquired_before_the_handshake(dev, connector):
     await dev.turn_on()
     assert connector.client._backend.calls == 1
     assert connector.client.announced_mtu == 247
+    # And before subscribing: acquiring may need the notify characteristic.
+    assert connector.client.mtu_at_notify == 247
+
+
+async def test_fragmented_replies(dev, connector):
+    connector.setup = lambda c: setattr(c, "fragment", True)
+    state = await dev.update()
+    assert (state.bright, state.hue) == (300, 120)
+    assert dev.firmware_version == "2.0.23"
+    await dev.set_white(500, 0)
 
 
 async def test_bluez_mtu_failure_is_not_fatal(dev, connector, caplog):
@@ -727,10 +778,10 @@ async def test_max_mtu_never_above_the_link(ble_device, connector, max_mtu, anno
 
 async def test_unusual_frame_flags_are_logged(dev, connector, caplog):
     caplog.set_level(logging.DEBUG, logger="lepro_ble")
-    connector.setup = lambda c: setattr(c, "report_flags", 0x51)
+    connector.setup = lambda c: setattr(c, "report_flags", 0x40)
     state = await dev.update()
     assert state.bright == 300  # still handled
-    assert "flags 0x51" in caplog.text
+    assert "flags 0x40" in caplog.text
 
 
 # Device information and construction (final review E).

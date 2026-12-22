@@ -16,7 +16,7 @@ ADDR = "FC:E8:C0:11:6D:16"
 @pytest.fixture
 def device():
     dev = MagicMock()
-    for name in ("turn_on", "turn_off", "set_white", "set_colour", "identify", "stop"):
+    for name in ("turn_on", "turn_off", "set_white", "set_colour", "identify", "bond", "stop"):
         setattr(dev, name, AsyncMock())
     dev.update = AsyncMock(return_value=LeproState())
     dev.firmware_version = "1.2.3"
@@ -69,6 +69,35 @@ def test_out_of_range_rejected(argv):
     with pytest.raises(SystemExit) as exc:
         build_parser().parse_args(argv)
     assert exc.value.code == 2
+
+
+def _bond_scan(first_byte: str | None):
+    """Patch the scan of `bond`: one LP bulb with this first advertised byte."""
+    data = {} if first_byte is None else {
+        0x504C: bytes.fromhex(first_byte + "0201fce8c0116d1600000035")
+    }
+    found = {
+        ADDR: (
+            SimpleNamespace(address=ADDR, name="LP"),
+            SimpleNamespace(local_name="LP", manufacturer_data=data),
+        )
+    }
+    return patch("lepro_ble.__main__.BleakScanner.discover", new=AsyncMock(return_value=found))
+
+
+def test_bond_new_bulb(device, capsys):
+    with _bond_scan("20"):
+        assert main(["bond", "--address", ADDR.lower()]) == 0
+    device.bond.assert_awaited_once()
+    device.stop.assert_awaited_once()
+
+
+@pytest.mark.parametrize("first_byte", ["a0", None])
+def test_bond_refuses_other_bulbs(device, capsys, first_byte):
+    with _bond_scan(first_byte):
+        assert main(["bond", "--address", ADDR]) == 1
+    assert "blinking blue" in capsys.readouterr().err
+    device.bond.assert_not_awaited()
 
 
 def test_mtu_override_is_hidden_and_passed(device, capsys):
