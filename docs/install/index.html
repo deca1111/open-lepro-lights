@@ -73,13 +73,15 @@ html[lang=en] [lang=fr],html[lang=fr] [lang=en]{display:none}
       <li>Plug the ESP32-C3 board into the computer and press <b>Install</b>. Pick the board in the list
         (often “USB JTAG/serial debug unit”) and accept to erase it.
         <br>Not in the list? Hold the <b>BOOT</b> button while plugging the board in, then try again.</li>
-      <li>When it is done, choose <b>Logs &amp; console</b>, then <b>Reset device</b>. The board prints its
-        setup network and its password, different for each board:
+      <li>When it is done, choose <b>Logs &amp; console</b> (do not press <i>Reset device</i>: on these
+        boards it cuts the console). Within 5 seconds, the board prints its setup network and its
+        password, different for each board:
         <br><code>Setup network: "lepro-XXXX", password …</code>
-        <br>Write the password down.</li>
+        <br>Write the password down. Console empty? Close it, unplug and plug the board back in,
+        press <b>Install</b> again and choose <b>Logs &amp; console</b>.</li>
       <li>Join the <b>lepro-XXXX</b> Wi-Fi network with your phone. The setup page opens by itself
         (otherwise go to <a href="http://192.168.4.1">http://192.168.4.1</a>). Enter your home Wi-Fi
-        (2.4 GHz) in <b>Settings → Wi-Fi</b>.</li>
+        (2.4 GHz) in <b>Settings → Wi-Fi</b>: the bridge tries it and tells you if it worked.</li>
       <li>Back on your home Wi-Fi, open <a href="http://lepro.local">http://lepro.local</a>.
         <b>Close the Lepro app</b> on every phone, then add your bulbs in <b>Settings</b>.</li>
     </ol>
@@ -89,13 +91,15 @@ html[lang=en] [lang=fr],html[lang=fr] [lang=en]{display:none}
       <li>Branchez la carte ESP32-C3 à l'ordinateur et appuyez sur <b>Installer</b>. Choisissez la carte dans
         la liste (souvent « USB JTAG/serial debug unit ») et acceptez de l'effacer.
         <br>Elle n'apparaît pas ? Maintenez le bouton <b>BOOT</b> en branchant la carte, puis recommencez.</li>
-      <li>À la fin, choisissez <b>Logs &amp; console</b>, puis <b>Reset device</b>. La carte affiche son réseau
-        de configuration et son mot de passe, différent pour chaque carte :
+      <li>À la fin, choisissez <b>Logs &amp; console</b> (n'appuyez pas sur <i>Reset device</i> : sur ces
+        cartes, il coupe la console). En moins de 5 secondes, la carte affiche son réseau de
+        configuration et son mot de passe, différent pour chaque carte :
         <br><code>Setup network: "lepro-XXXX", password …</code>
-        <br>Notez le mot de passe.</li>
+        <br>Notez le mot de passe. Console vide ? Fermez-la, débranchez et rebranchez la carte,
+        appuyez à nouveau sur <b>Installer</b> et choisissez <b>Logs &amp; console</b>.</li>
       <li>Connectez votre téléphone au réseau Wi-Fi <b>lepro-XXXX</b>. La page de configuration s'ouvre seule
         (sinon allez sur <a href="http://192.168.4.1">http://192.168.4.1</a>). Entrez votre Wi-Fi
-        (2,4 GHz) dans <b>Réglages → Wi-Fi</b>.</li>
+        (2,4 GHz) dans <b>Réglages → Wi-Fi</b> : le pont l'essaie et vous dit si ça a marché.</li>
       <li>De retour sur votre Wi-Fi, ouvrez <a href="http://lepro.local">http://lepro.local</a>.
         <b>Fermez l'app Lepro</b> sur tous les téléphones, puis ajoutez vos ampoules dans <b>Réglages</b>.</li>
     </ol>

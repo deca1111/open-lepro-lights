@@ -22,7 +22,7 @@ button:active{transform:scale(.97)}
 button.pri{background:var(--acc);color:#1a1a1a;font-weight:600}
 button.ghost{background:transparent;color:var(--mut)}
 button:disabled{opacity:.4;cursor:default}
-input[type=text],input[type=password]{font:inherit;color:var(--txt);background:#121216;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0;flex:1}
+input[type=text],input[type=password]{font:inherit;color:var(--txt);background:#121216;border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-width:0;flex:1 1 100%}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(310px,1fr))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
 .card.offline .ctl{opacity:.35;pointer-events:none}
@@ -102,6 +102,7 @@ details summary::-webkit-details-marker{display:none}
     <input type="password" id="pass" data-ph="password">
     <button class="pri" data-t="save"></button>
    </form>
+   <div class="item" id="wifiMsg" hidden></div>
   </div>
  </details>
 
@@ -128,8 +129,12 @@ const TEXTS = {
     changeWifi: 'To change Wi-Fi: hold the BOOT button of the bridge for 5 s, then join its setup network.',
     emptyCards: 'No bulbs added. Open the settings below to add one.',
     apBanner: 'The bridge is not on your Wi-Fi yet: enter it in the settings.',
-    saved: n => `Saved. The bridge restarts and joins “${n}”. Reconnect your phone to this Wi-Fi, then open <b>http://lepro.local</b>.`,
-    invalid: 'Invalid name or password',
+    trying: n => `Trying “${n}”… The setup network may drop for a few seconds: if your phone leaves it, join it again.`,
+    joined: (n, ip) => `<b>Connected to “${n}”!</b> The bridge now leaves its setup network. Put your phone back on “${n}”, then open <a href="http://lepro.local">http://lepro.local</a> (or <a href="http://${ip}">http://${ip}</a>).`,
+    failPassword: n => `“${n}” refused the password. Check it and try again.`,
+    failNotFound: n => `“${n}” was not found. Check the name (capital letters count) and that it is a 2.4 GHz network.`,
+    failTimeout: n => `No answer from “${n}”. Check the password, move the bridge closer to the router and try again.`,
+    invalid: 'Invalid name or password', busy: 'The bridge is busy, try again in a moment.',
   },
   fr: {
     title: 'Lumières', settings: 'Réglages', myBulbs: 'Mes ampoules', nearby: 'Ampoules à proximité',
@@ -148,8 +153,12 @@ const TEXTS = {
     changeWifi: 'Pour changer de Wi-Fi : reste appuyé 5 s sur le bouton BOOT du pont, puis connecte-toi à son réseau de configuration.',
     emptyCards: 'Aucune ampoule ajoutée. Ouvre les réglages ci-dessous pour en ajouter.',
     apBanner: 'Le pont n’est pas encore sur ton Wi-Fi : renseigne-le dans les réglages.',
-    saved: n => `Enregistré. Le pont redémarre et rejoint « ${n} ». Reconnecte ton téléphone à ce Wi-Fi puis ouvre <b>http://lepro.local</b>.`,
-    invalid: 'Nom ou mot de passe invalide',
+    trying: n => `Essai de « ${n} »… Le réseau de configuration peut couper quelques secondes : si ton téléphone le quitte, reconnecte-le.`,
+    joined: (n, ip) => `<b>Connecté à « ${n} » !</b> Le pont quitte maintenant son réseau de configuration. Remets ton téléphone sur « ${n} », puis ouvre <a href="http://lepro.local">http://lepro.local</a> (ou <a href="http://${ip}">http://${ip}</a>).`,
+    failPassword: n => `« ${n} » refuse le mot de passe. Vérifie-le et réessaie.`,
+    failNotFound: n => `« ${n} » est introuvable. Vérifie le nom (majuscules comprises) et que c’est bien un réseau 2,4 GHz.`,
+    failTimeout: n => `Pas de réponse de « ${n} ». Vérifie le mot de passe, rapproche le pont de la box et réessaie.`,
+    invalid: 'Nom ou mot de passe invalide', busy: 'Le pont est occupé, réessaie dans un instant.',
   },
 };
 // ?lang=en or ?lang=fr in the address forces a language.
@@ -327,7 +336,25 @@ function renderSetup() {
     ? H('span', {}, T.apInfo(S.net.ssid))
     : H('span', {}, T.connectedTo(S.net.ssid, S.net.ip), H('a', {href: 'http://lepro.local', style: 'color:var(--acc)'}, 'lepro.local'),
         H('br'), H('small', {}, T.changeWifi)));
-  $('#wifiForm').hidden = !S.net.ap;
+  renderWifiTest();
+}
+
+// Result of the Wi-Fi being tried from the setup network.
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+let wifiDone = false;  // joined: keep the message, even once the bridge is gone
+function renderWifiTest() {
+  if (wifiDone) return;
+  const n = S.net, name = esc(n.tssid || '');
+  const msg = n.test === 'running' ? T.trying(name)
+    : n.test === 'ok' ? T.joined(name, esc(n.tip))
+    : n.test === 'failed' ? (n.why === 'password' ? T.failPassword(name)
+      : n.why === 'not_found' ? T.failNotFound(name) : T.failTimeout(name))
+    : '';
+  if (n.test === 'ok') wifiDone = true;
+  $('#wifiForm').hidden = !n.ap || n.test === 'running' || n.test === 'ok';
+  $('#wifiMsg').hidden = !n.ap || !msg;
+  $('#wifiMsg').innerHTML = msg;
+  $('#wifiMsg').style.color = n.test === 'failed' ? 'var(--bad)' : '';
 }
 
 // ---------- sync with the bridge
@@ -365,9 +392,9 @@ $('#wifiForm').onsubmit = e => {
   e.preventDefault();
   const ssid = $('#ssid').value;
   if (!ssid) return;
-  post('/api/wifi', {ssid, pass: $('#pass').value}).then(() => {
-    document.body.innerHTML = '<p style="padding:24px">' + T.saved(ssid.replace(/&/g, '&amp;').replace(/</g, '&lt;')) + '</p>';
-  }).catch(() => alert(T.invalid));
+  post('/api/wifi', {ssid, pass: $('#pass').value})
+    .then(() => { S.net = {...S.net, test: 'running', tssid: ssid}; renderWifiTest(); })
+    .catch(status => alert(status === 400 ? T.invalid : T.busy));
 };
 refresh();
 setInterval(refresh, 2000);

@@ -7,7 +7,16 @@
 //   POST /api/add        mac [name]     POST /api/remove   mac
 //   POST /api/rename     mac name       POST /api/identify mac
 //   POST /api/scan       search for bulbs for 20 s
-//   POST /api/wifi       ssid pass      (setup network only)
+//   POST /api/wifi       ssid pass      (setup network only): try this Wi-Fi,
+//                        the result shows up in /api/state
+//
+// The server is asynchronous: it serves several phones and computers at
+// once, and a browser that opens a connection without using it (Chrome does
+// this to save time) no longer blocks everyone else. Its requests run in
+// their own task, so:
+//   - /api/state answers with a copy of the state, refreshed by the main loop
+//     a few times per second: it never waits, even while a bulb connects;
+//   - commands take the lock (see App.h) before touching the bulbs.
 //
 // API protections (the page has no password: any device on the Wi-Fi can
 // control the lights, as with most smart home devices):
@@ -18,7 +27,7 @@
 //     blocks a website that would point its own domain name at the bridge
 //     ("DNS rebinding") to get around the previous rule.
 
-#include <WebServer.h>
+#include <ESPAsyncWebServer.h>
 
 #include "App.h"
 
@@ -27,7 +36,23 @@ extern const char INDEX_HTML[] asm("_binary_web_index_html_start");
 
 namespace web {
 
-static WebServer server(80);
+static constexpr uint32_t PUBLISH_MS = 300;    // refresh of the state copy
+static constexpr uint32_t LOCK_WAIT_MS = 2000; // a command waits this long
+
+static AsyncWebServer server(80);
+static size_t indexLen;
+
+// Copy of the state for the requests, and the address they must use.
+static SemaphoreHandle_t snapMutex;
+static String snapState = "{}", snapIp;
+static uint32_t lastPublish;
+
+static String copyOf(const String& snap) {
+  xSemaphoreTake(snapMutex, portMAX_DELAY);
+  String s = snap;
+  xSemaphoreGive(snapMutex);
+  return s;
+}
 
 // Names the bridge can be reached by: "lepro", "lepro.local", or the name
 // the router gives it (lepro.lan, lepro.home...). These suffixes cannot be
@@ -37,7 +62,7 @@ static bool localHost(String host) {
   if (colon >= 0) host.remove(colon);
   host.toLowerCase();
   if (host.endsWith(".")) host.remove(host.length() - 1);
-  if (host == net::ip()) return true;
+  if (host == copyOf(snapIp)) return true;
   String name = net::hostname();
   if (host == name) return true;
   static const char* SUFFIXES[] = {".local", ".lan", ".home", ".home.arpa",
@@ -47,28 +72,25 @@ static bool localHost(String host) {
   return false;
 }
 
-static bool trusted(bool write) {
-  if (localHost(server.hostHeader()) &&
-      (!write || server.header("X-Lepro") == "1"))
+static void sendJson(AsyncWebServerRequest* r, int code, const String& js) {
+  AsyncWebServerResponse* res = r->beginResponse(code, "application/json", js);
+  res->addHeader("Cache-Control", "no-store");
+  r->send(res);
+}
+
+static void reply(AsyncWebServerRequest* r, bool ok) {
+  sendJson(r, ok ? 200 : 400, ok ? "{\"ok\":true}" : "{\"ok\":false}");
+}
+
+static bool trusted(AsyncWebServerRequest* r, bool write) {
+  if (localHost(r->host()) && (!write || r->header("X-Lepro") == "1"))
     return true;
-  server.send(403, "application/json", "{\"ok\":false}");
+  sendJson(r, 403, "{\"ok\":false}");
   return false;
 }
 
-// Registers an API route, with the checks above.
-static void api(const char* path, HTTPMethod method,
-                std::function<void()> handler) {
-  server.on(path, method, [method, handler] {
-    if (trusted(method != HTTP_GET)) handler();
-  });
-}
-
-static void reply(bool ok) {
-  if (ok) server.send(200, "application/json", "{\"ok\":true}");
-  else server.send(400, "application/json", "{\"ok\":false}");
-}
-
-static void sendState() {
+// Built by the main loop, with the lock held.
+static String buildState() {
   String js;
   js.reserve(1024);
   js += "{\"v\":\"" APP_VERSION "\",\"max\":";
@@ -78,7 +100,9 @@ static void sendState() {
   js += ",\"net\":{\"ap\":";
   js += net::isAP() ? "true" : "false";
   js += ",\"ssid\":\"" + cleanName(net::ssid()) + "\",\"ip\":\"" + net::ip() +
-        "\"},\"bulbs\":[";
+        "\"";
+  net::appendTestJson(js);
+  js += "},\"bulbs\":[";
   for (int i = 0; i < bridge::count(); i++) {
     const bridge::Slot& s = bridge::at(i);
     const LeproState& st = s.bulb->state();
@@ -102,69 +126,102 @@ static void sendState() {
     first = false;
   }
   js += "]}";
-  server.sendHeader("Cache-Control", "no-store");
-  server.send(200, "application/json", js);
+  return js;
 }
 
-static void handleSet() {
-  int i = bridge::find(server.arg("mac"));
-  if (i < 0) return reply(false);
+// With the lock held.
+static void publish() {
+  String js = buildState(), ip = net::ip();
+  xSemaphoreTake(snapMutex, portMAX_DELAY);
+  snapState = js;
+  snapIp = ip;
+  xSemaphoreGive(snapMutex);
+  lastPublish = millis();
+}
+
+// A command: checked, run with the lock, then the new state is published so
+// that the next /api/state shows it.
+static void command(const char* path,
+                    std::function<void(AsyncWebServerRequest*)> handler) {
+  server.on(path, HTTP_POST, [handler](AsyncWebServerRequest* r) {
+    if (!trusted(r, true)) return;
+    if (!lock::take(LOCK_WAIT_MS)) {  // a bulb is connecting: try again
+      sendJson(r, 503, "{\"ok\":false,\"busy\":true}");
+      return;
+    }
+    handler(r);
+    publish();
+    lock::give();
+  });
+}
+
+static void handleSet(AsyncWebServerRequest* r) {
+  int i = bridge::find(r->arg("mac"));
+  if (i < 0) return reply(r, false);
   LeproBulb* b = bridge::at(i).bulb;
-  if (!b->ready()) return reply(false);
+  if (!b->ready()) return reply(r, false);
   bool ok;
-  if (server.hasArg("on")) {
-    ok = b->setPower(server.arg("on").toInt() != 0);
-  } else if (server.arg("mode") == "colour") {
-    ok = b->setColour(server.arg("h").toInt(), server.arg("s").toInt(),
-                      server.arg("v").toInt());
-  } else if (server.arg("mode") == "white") {
-    ok = b->setWhite(server.arg("bright").toInt(), server.arg("temp").toInt());
+  if (r->hasArg("on")) {
+    ok = b->setPower(r->arg("on").toInt() != 0);
+  } else if (r->arg("mode") == "colour") {
+    ok = b->setColour(r->arg("h").toInt(), r->arg("s").toInt(),
+                      r->arg("v").toInt());
+  } else if (r->arg("mode") == "white") {
+    ok = b->setWhite(r->arg("bright").toInt(), r->arg("temp").toInt());
   } else {
     ok = false;
   }
-  reply(ok);
+  reply(r, ok);
 }
 
 void begin() {
-  static const char* HEADERS[] = {"X-Lepro"};
-  server.collectHeaders(HEADERS, 1);
-  server.on("/", HTTP_GET, [] {
-    server.sendHeader("Cache-Control", "no-cache");
-    server.send(200, "text/html; charset=utf-8", INDEX_HTML);
+  snapMutex = xSemaphoreCreateMutex();
+  indexLen = strlen(INDEX_HTML);
+  publish();
+
+  server.on("/", HTTP_GET, [](AsyncWebServerRequest* r) {
+    AsyncWebServerResponse* res = r->beginResponse(
+        200, "text/html; charset=utf-8", (const uint8_t*)INDEX_HTML, indexLen);
+    res->addHeader("Cache-Control", "no-cache");
+    r->send(res);
   });
-  api("/api/state", HTTP_GET, sendState);
-  api("/api/set", HTTP_POST, handleSet);
-  api("/api/add", HTTP_POST, [] {
-    reply(bridge::add(server.arg("mac"), server.arg("name")));
+  server.on("/api/state", HTTP_GET, [](AsyncWebServerRequest* r) {
+    if (trusted(r, false)) sendJson(r, 200, copyOf(snapState));
   });
-  api("/api/remove", HTTP_POST,
-      [] { reply(bridge::remove(server.arg("mac"))); });
-  api("/api/rename", HTTP_POST, [] {
-    reply(bridge::rename(server.arg("mac"), server.arg("name")));
+  command("/api/set", handleSet);
+  command("/api/add", [](AsyncWebServerRequest* r) {
+    reply(r, bridge::add(r->arg("mac"), r->arg("name")));
   });
-  api("/api/identify", HTTP_POST, [] {
-    int i = bridge::find(server.arg("mac"));
+  command("/api/remove", [](AsyncWebServerRequest* r) {
+    reply(r, bridge::remove(r->arg("mac")));
+  });
+  command("/api/rename", [](AsyncWebServerRequest* r) {
+    reply(r, bridge::rename(r->arg("mac"), r->arg("name")));
+  });
+  command("/api/identify", [](AsyncWebServerRequest* r) {
+    int i = bridge::find(r->arg("mac"));
     bridge::identify(i);
-    reply(i >= 0);
+    reply(r, i >= 0);
   });
-  api("/api/scan", HTTP_POST, [] {
+  command("/api/scan", [](AsyncWebServerRequest* r) {
     bridge::startDiscovery();
-    reply(true);
+    reply(r, true);
   });
   // Changing the Wi-Fi is only possible from the setup network, opened by
   // holding BOOT for 5 s: you need the bridge in your hands.
-  api("/api/wifi", HTTP_POST, [] {
-    if (!net::isAP()) return reply(false);
-    reply(net::saveWifi(server.arg("ssid"), server.arg("pass")));
+  command("/api/wifi", [](AsyncWebServerRequest* r) {
+    reply(r, net::isAP() && net::tryWifi(r->arg("ssid"), r->arg("pass")));
   });
   // Captive portal: any other address redirects to the page.
-  server.onNotFound([] {
-    server.sendHeader("Location", "http://" + net::ip() + "/");
-    server.send(302, "text/plain", "");
+  server.onNotFound([](AsyncWebServerRequest* r) {
+    r->redirect("http://" + copyOf(snapIp) + "/");
   });
   server.begin();
 }
 
-void loop() { server.handleClient(); }
+// Main loop, lock held: refresh the copy of the state.
+void loop() {
+  if (millis() - lastPublish >= PUBLISH_MS) publish();
+}
 
 }  // namespace web
