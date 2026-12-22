@@ -4,6 +4,10 @@ from datetime import timedelta
 
 DOMAIN = "lepro_ble"
 
+# Entry data: True if this integration set the bulb up. Only then does removing
+# the entry reset it: a bulb set up with the Lepro app must keep working there.
+CONF_SET_UP_HERE = "set_up_here"
+
 # The bulb never pushes its state: poll it to catch changes made elsewhere
 # (the Lepro app, a wall switch).
 UPDATE_INTERVAL = timedelta(minutes=5)

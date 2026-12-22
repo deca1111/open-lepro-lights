@@ -1,4 +1,4 @@
-"""Command line tool: `python -m lepro_ble scan | on | off | white | colour | query | identify | bond`."""
+"""Command line tool: `python -m lepro_ble scan | on | off | white | colour | query | identify | bond | unbond`."""
 
 from __future__ import annotations
 
@@ -59,6 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
     with_address("query", "read and print the bulb state")
     with_address("identify", "blink the bulb 3 times")
     with_address("bond", "set up a new or reset bulb (blinking blue), without the Lepro app")
+    with_address("unbond", "make the bulb forget its setup, like a new one (blinking blue)")
     return parser
 
 
@@ -118,6 +119,8 @@ async def _drive(args: argparse.Namespace) -> None:
             await device.identify()
         elif args.command == "bond":
             await device.bond()
+        elif args.command == "unbond":
+            await device.unbond()
         print(f"OK {args.command}{detail} (firmware {device.firmware_version})")
     finally:
         await device.stop()

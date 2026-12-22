@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from datetime import timedelta
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 from bleak.exc import BleakError
 from lepro_ble import LeproConnectionError, LeproState
@@ -12,6 +12,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lepro_ble.const import (
+    CONF_SET_UP_HERE,
     DOMAIN,
     UNKNOWN_STATE_UPDATE_INTERVAL,
     UPDATE_INTERVAL,
@@ -246,3 +247,41 @@ async def test_refresh_task_belongs_to_the_entry(
 
     create_task.assert_called_once()
     assert hass_task.call_count == 0
+
+
+async def _remove(hass: HomeAssistant, data: dict) -> None:
+    """Set up an entry with this extra data, then delete it."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=ADDRESS, data={CONF_ADDRESS: ADDRESS, **data}
+    )
+    entry.add_to_hass(hass)
+    await _setup(hass, entry)
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert not hass.config_entries.async_entries(DOMAIN)
+
+
+async def test_remove_resets_a_bulb_set_up_here(
+    hass: HomeAssistant, mock_device: MagicMock
+) -> None:
+    """The bulb goes back to blinking blue, and the link is released."""
+    await _remove(hass, {CONF_SET_UP_HERE: True})
+    mock_device.unbond.assert_awaited_once()
+    assert mock_device.mock_calls[-1] == call.stop()
+
+
+async def test_remove_leaves_other_bulbs_alone(
+    hass: HomeAssistant, mock_device: MagicMock
+) -> None:
+    """A bulb set up with the Lepro app must keep working there."""
+    await _remove(hass, {})
+    mock_device.unbond.assert_not_called()
+
+
+async def test_remove_unreachable_bulb(
+    hass: HomeAssistant, mock_device: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The entry is removed anyway, and the log says how to reset the bulb."""
+    mock_device.unbond.side_effect = LeproConnectionError("boom")
+    await _remove(hass, {CONF_SET_UP_HERE: True})
+    assert "until it blinks blue" in caplog.text

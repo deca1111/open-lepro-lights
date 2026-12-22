@@ -79,6 +79,14 @@ already set up and does not blink can also be added without a reset: press
 If you reset a bulb that is already in Home Assistant, delete it there and
 add it again.
 
+### Remove a bulb
+
+Delete it in Home Assistant while it is switched on. If Home Assistant set it
+up, it blinks blue again, ready to be used elsewhere (Home Assistant may offer
+to add it again: just ignore it). If the Lepro app set it up, it keeps working
+with the app. If it was out of range or switched off, reset it by hand as
+above.
+
 Each bulb becomes a light with on/off, brightness, white temperature and
 colour. The integration connects on demand and disconnects after 15 s of
 inactivity. State is polled every 5 minutes, so a change made in the Lepro

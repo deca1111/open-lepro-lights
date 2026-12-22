@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from lepro_ble import LeproDevice
+import logging
+
+from lepro_ble import BLEAK_EXCEPTIONS, LeproDevice, LeproError
 
 from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth.match import ADDRESS, BluetoothCallbackMatcher
@@ -10,7 +12,10 @@ from homeassistant.const import CONF_ADDRESS, EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
 
+from .const import CONF_SET_UP_HERE
 from .coordinator import LeproConfigEntry, LeproCoordinator, LeproData
+
+_LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [Platform.LIGHT]
 
@@ -75,3 +80,29 @@ async def async_unload_entry(hass: HomeAssistant, entry: LeproConfigEntry) -> bo
     if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         await entry.runtime_data.device.stop()
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: LeproConfigEntry) -> None:
+    """Reset a bulb that was set up here: it blinks blue, ready to be reused.
+
+    Best effort: a bulb that cannot be reached is removed all the same.
+    """
+    if not entry.data.get(CONF_SET_UP_HERE):
+        return
+    address: str = entry.data[CONF_ADDRESS].upper()
+    ble_device = bluetooth.async_ble_device_from_address(hass, address, True)
+    if ble_device is not None:
+        device = LeproDevice(ble_device)
+        try:
+            await device.unbond()
+        except (LeproError, *BLEAK_EXCEPTIONS) as err:
+            _LOGGER.debug("Could not reset %s: %s", address, err)
+        else:
+            return
+        finally:
+            await device.stop()
+    _LOGGER.warning(
+        "The bulb %s was removed but could not be reached to reset it. To use it "
+        "elsewhere, switch it off and on 3 or 4 times until it blinks blue",
+        address,
+    )

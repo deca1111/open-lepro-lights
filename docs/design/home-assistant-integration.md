@@ -49,7 +49,8 @@ Home Assistant community).
 ## Anti-goals (failure even if it "works")
 
 - **Never change the bulb's own setup.**
-  - Never send the unbind command (`0x1004`).
+  - Unbond (`0x1004`) only a bulb that this integration set up, and only when
+    the user deletes it. *Added on 2026-12-22 at the author's request.*
   - Bond (`0x1002`) only a new or reset bulb, and only when the user adds it.
     *Revised on 2026-12-22: hardware tests showed that such a bulb does not
     work until it is bonded, and nobody should need the Lepro app for that.*

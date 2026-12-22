@@ -12,8 +12,8 @@ commands that were queued behind a failed cycle get its error at once
 instead of each retrying it.
 
 Only the handshake (0x1000), set (0x1100) and query (0x1102) commands are
-sent, plus bond (0x1002) when `bond()` is called. Never unbind (0x1004),
-never Wi-Fi or OTA.
+sent, plus bond (0x1002) and unbond (0x1004) when `bond()` and `unbond()`
+are called. Never Wi-Fi or OTA.
 """
 
 from __future__ import annotations
@@ -43,12 +43,13 @@ from .protocol import (
     CMD_BOND,
     CMD_BOND_REPLY,
     CMD_DEVINFO,
-    CMD_DEVINFO_ALT,
     CMD_DP_QUERY,
     CMD_DP_REPORT,
     CMD_DP_SET,
     CMD_LOG,
     CMD_SEARCH,
+    CMD_UNBOND,
+    CMD_UNBOND_REPLY,
     FLAGS_SINGLE,
     IV_DATA,
     IV_HANDSHAKE,
@@ -81,7 +82,7 @@ CONNECT_TIMEOUT = 30.0  # connect (all attempts) + subscribe + handshake
 # Connection attempts per cycle (bleak-retry-connector's default is 4).
 CONNECT_ATTEMPTS = 2
 
-_HANDSHAKE_REPLIES = frozenset({CMD_DEVINFO, CMD_DEVINFO_ALT})
+_HANDSHAKE_REPLIES = frozenset({CMD_DEVINFO})
 
 
 class _ReplyTimeoutError(LeproConnectionError):
@@ -198,6 +199,18 @@ class LeproDevice:
         async with self._operation():
             reply = await self._exchange(CMD_BOND, BOND_PAYLOAD, CMD_BOND_REPLY)
             self._check_status(reply, "bond")
+
+    async def unbond(self) -> None:
+        """Make the bulb forget its setup: it blinks blue, like a new one.
+
+        It also loses its colour and brightness. Whatever controlled it (the
+        Lepro app too) has to set it up again.
+        """
+        async with self._operation():
+            reply = await self._exchange(CMD_UNBOND, BOND_PAYLOAD, CMD_UNBOND_REPLY)
+            self._check_status(reply, "unbond")
+            self._state = LeproState()
+            self._state_known = self._on_known = False
 
     async def identify(self) -> None:
         """Blink 3 times (off/on), then leave the bulb as it was."""

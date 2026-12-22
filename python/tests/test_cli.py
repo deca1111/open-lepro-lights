@@ -16,7 +16,7 @@ ADDR = "FC:E8:C0:11:6D:16"
 @pytest.fixture
 def device():
     dev = MagicMock()
-    for name in ("turn_on", "turn_off", "set_white", "set_colour", "identify", "bond", "stop"):
+    for name in ("turn_on", "turn_off", "set_white", "set_colour", "identify", "bond", "unbond", "stop"):
         setattr(dev, name, AsyncMock())
     dev.update = AsyncMock(return_value=LeproState())
     dev.firmware_version = "1.2.3"
@@ -69,6 +69,12 @@ def test_out_of_range_rejected(argv):
     with pytest.raises(SystemExit) as exc:
         build_parser().parse_args(argv)
     assert exc.value.code == 2
+
+
+def test_unbond(device, capsys):
+    assert main(["unbond", "--address", ADDR]) == 0
+    device.unbond.assert_awaited_once()
+    device.bond.assert_not_awaited()
 
 
 def _bond_scan(first_byte: str | None):

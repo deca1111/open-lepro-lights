@@ -28,6 +28,8 @@ from lepro_ble.protocol import (
     CMD_DP_SET,
     CMD_LOG,
     CMD_SEARCH,
+    CMD_UNBOND,
+    CMD_UNBOND_REPLY,
     FLAGS_SINGLE,
     IV_DATA,
     IV_HANDSHAKE,
@@ -44,7 +46,7 @@ from lepro_ble.protocol import (
 )
 
 MAC = "FC:E8:C0:11:6D:16"
-FORBIDDEN = (0x1004,)  # unbind
+BONDING = {CMD_BOND, CMD_UNBOND}
 DEVINFO = bytes(65) + bytes.fromhex("01020017010000")
 REPORT = b'{"d1":true,"d2":1,"d3":300,"d4":200,"d5":"00780064012C"}\x00'
 
@@ -101,7 +103,6 @@ class FakeBulb:
         assert len(frames) == 1
         f = frames[0]
         ALL_CMDS.append(f.cmd)
-        assert f.cmd not in FORBIDDEN, f"forbidden command 0x{f.cmd:04x}"
         if f.cmd == CMD_SEARCH:
             plain = decrypt(static_key(self._mac), IV_HANDSHAKE, f.payload)
             assert plain[:4] == bytes.fromhex("5a5aa5a5")
@@ -127,10 +128,11 @@ class FakeBulb:
                 )
             else:
                 self._notify(CMD_ACK, status)
-        elif f.cmd == CMD_BOND:
+        elif f.cmd in BONDING:
             assert plain == bytes.fromhex("5a5aa5a500000000")
             if self.bond_status is not None:
-                self._notify(CMD_BOND_REPLY, self.bond_status.to_bytes(4, "big"))
+                reply = CMD_BOND_REPLY if f.cmd == CMD_BOND else CMD_UNBOND_REPLY
+                self._notify(reply, self.bond_status.to_bytes(4, "big"))
         elif f.cmd == CMD_DP_QUERY:
             assert plain == QUERY_PAYLOAD
             for report in self.reports:
@@ -210,12 +212,11 @@ def _fast(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_unasked_bond(request):
-    """Only the tests of bond() may see a bond command."""
+    """Only the tests of bond() and unbond() may see these commands."""
     start = len(ALL_CMDS)
     yield
     sent = set(ALL_CMDS[start:])
-    assert not sent & set(FORBIDDEN)
-    assert CMD_BOND not in sent or "bond" in request.node.name
+    assert not sent & BONDING or "bond" in request.node.name
 
 
 @pytest.fixture
@@ -532,6 +533,21 @@ async def test_bond_refused(dev, connector):
     connector.setup = lambda c: setattr(c, "bond_status", 1)
     with pytest.raises(LeproCommandError, match="status 1"):
         await dev.bond()
+
+
+async def test_unbond(dev, connector):
+    await dev.update()
+    assert dev.state_known
+    await dev.unbond()
+    assert [cmd for _, cmd, _ in connector.client.received][-1] == CMD_UNBOND
+    assert not dev.state_known  # the bulb is back to its defaults
+    assert dev.state == LeproState()
+
+
+async def test_unbond_refused(dev, connector):
+    connector.setup = lambda c: setattr(c, "bond_status", 1)
+    with pytest.raises(LeproCommandError, match="unbond"):
+        await dev.unbond()
 
 
 async def test_bond_without_reply(dev, connector):

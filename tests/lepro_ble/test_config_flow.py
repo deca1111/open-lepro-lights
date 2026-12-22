@@ -11,7 +11,7 @@ from lepro_ble import LeproCommandError, LeproConnectionError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.lepro_ble.const import DOMAIN
+from custom_components.lepro_ble.const import CONF_SET_UP_HERE, DOMAIN
 from homeassistant.components.bluetooth import (
     MONOTONIC_TIME,
     BluetoothServiceInfoBleak,
@@ -270,7 +270,7 @@ async def test_new_bulb_is_bonded_when_added(
 
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"] == {CONF_ADDRESS: ADDRESS}
+    assert result["data"] == {CONF_ADDRESS: ADDRESS, CONF_SET_UP_HERE: True}
     mock_device.bond.assert_awaited_once()
     mock_device.stop.assert_awaited()
 
@@ -286,6 +286,7 @@ async def test_other_bulbs_are_never_bonded(
         result["flow_id"], {"next_step_id": "add"}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {CONF_ADDRESS: ADDRESS}
     mock_device.bond.assert_not_called()
 
 

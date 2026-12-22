@@ -131,7 +131,9 @@ Only bond a bulb whose advertisement says it is not set up, and only when its
 owner asks for it: neighbours' new bulbs are visible too.
 
 To reset a bulb, switch it off and on 3 or 4 times, waiting 2 seconds each
-time, until it blinks blue. Removing it from the Lepro app does the same.
+time, until it blinks blue. The **unbond** command `0x1004` does the same over
+Bluetooth: same payload as bond, answered by `0x1005` with status 0. The bulb
+forgets its setup, colour and brightness, and advertises `20` again.
 
 ## Commands
 
@@ -141,6 +143,8 @@ time, until it blinks blue. Removing it from the Lepro app does the same.
 | `0x1001` | ← bulb | device information |
 | `0x1002` | → bulb | bond: u32 `5A5AA5A5`, u32 0 (new bulb only) |
 | `0x1003` | ← bulb | bond reply: u32 status |
+| `0x1004` | → bulb | unbond: same payload as `0x1002` |
+| `0x1005` | ← bulb | unbond reply: u32 status |
 | `0x1100` | → bulb | set data points: JSON object, **NUL-terminated** |
 | `0x1101` | ← bulb | acknowledgement: u32 status, 0 = OK |
 | `0x1102` | → bulb | query data points: JSON array of keys, NUL-terminated |

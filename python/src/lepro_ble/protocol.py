@@ -30,7 +30,8 @@ CMD_SEARCH = 0x1000
 CMD_DEVINFO = 0x1001
 CMD_BOND = 0x1002
 CMD_BOND_REPLY = 0x1003
-CMD_DEVINFO_ALT = 0x1005
+CMD_UNBOND = 0x1004
+CMD_UNBOND_REPLY = 0x1005
 CMD_DP_SET = 0x1100
 CMD_ACK = 0x1101
 CMD_DP_QUERY = 0x1102
@@ -50,6 +51,7 @@ IV_HANDSHAKE = bytes.fromhex("2c7eefe2947e635de09c73bd32edf3e3")
 IV_DATA = bytes.fromhex("50e23b111cc0ae8731f5f3e773abc476")
 
 QUERY_PAYLOAD = b'["d1","d2","d3","d4","d5"]\x00'
+# Of both bond and unbond.
 BOND_PAYLOAD = bytes.fromhex("5a5aa5a500000000")
 
 

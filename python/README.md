@@ -30,7 +30,8 @@ python -m lepro_ble bond --address AA:BB:CC:DD:EE:FF
 ```
 
 In Python, `is_set_up(advertisement.manufacturer_data)` is `False` for such a
-bulb; then call `await bulb.bond()`. To reset a bulb, switch it off and on 3
+bulb; then call `await bulb.bond()`. The opposite, `unbond` (or
+`await bulb.unbond()`), makes it forget its setup: it blinks blue again. To reset a bulb, switch it off and on 3
 or 4 times, waiting 2 seconds each time, until it blinks blue.
 
 ## Example
@@ -87,7 +88,7 @@ The frame format, encryption and commands are documented in
 ## Safety
 
 The library only sends the commands needed to read and set the light. It
-bonds a bulb only when you call `bond()`, never unbinds one, and does not
+bonds or unbonds a bulb only when you call `bond()` or `unbond()`, and does not
 touch the bulb's Wi-Fi or firmware update (OTA) settings.
 
 ## License

@@ -26,7 +26,7 @@ from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_ADDRESS
 
-from .const import DOMAIN
+from .const import CONF_SET_UP_HERE, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -220,11 +220,11 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
         address = self._discovery_info.address.upper()
         await self.async_set_unique_id(address, raise_on_progress=False)
         self._abort_if_unique_id_configured()
+        data: dict[str, Any] = {CONF_ADDRESS: address}
         if self._is_new_bulb():
             if not self._new_bulb_confirmed:  # reset while the menu was open
                 return await self.async_step_new_bulb()
             if error := await self._async_set_up_bulb(address):
                 return await self.async_step_setup_failed(error=error)
-        return self.async_create_entry(
-            title=bulb_title(address), data={CONF_ADDRESS: address}
-        )
+            data[CONF_SET_UP_HERE] = True
+        return self.async_create_entry(title=bulb_title(address), data=data)
