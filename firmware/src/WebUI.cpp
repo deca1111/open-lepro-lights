@@ -195,7 +195,10 @@ void begin() {
     reply(r, bridge::add(r->arg("mac"), r->arg("name")));
   });
   command("/api/remove", [](AsyncWebServerRequest* r) {
-    reply(r, bridge::remove(r->arg("mac")));
+    bool needsReset = false;
+    if (!bridge::remove(r->arg("mac"), &needsReset)) return reply(r, false);
+    sendJson(r, 200, needsReset ? "{\"ok\":true,\"needsReset\":true}"
+                                : "{\"ok\":true}");
   });
   command("/api/rename", [](AsyncWebServerRequest* r) {
     reply(r, bridge::rename(r->arg("mac"), r->arg("name")));

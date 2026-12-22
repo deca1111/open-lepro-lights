@@ -23,7 +23,7 @@ struct Slot {
   uint32_t lastSeen = 0;   // millis() of the last advertisement received
   uint32_t nextTry = 0;    // next connection attempt
   lepro::Setup setup = lepro::Setup::Unknown;  // from its advertisements
-  bool justAdded = false;  // by the user, not connected yet: may be set up
+  bool mayBond = false;    // new when the user added it: to be set up once
   bool setUpHere = false;  // set up by this bridge: reset it when removed
   uint8_t blinkSteps = 0;  // > 0 while "Blink" runs
   bool blinkRestore = false;
@@ -46,7 +46,8 @@ Slot& at(int i);
 int find(const String& mac);  // -1 if absent
 
 bool add(const String& mac, const String& name);
-bool remove(const String& mac);
+// needsReset: the bridge had set this bulb up but could not reset it.
+bool remove(const String& mac, bool* needsReset = nullptr);
 bool rename(const String& mac, const String& name);
 void identify(int i);
 
@@ -56,7 +57,8 @@ std::vector<Found> nearby();  // recent advertisements, not added
 
 void toggleAll();
 void nextColourAll();
-const char* linkName(const Slot& s);  // "offline" | "connecting" | "ready"
+const char* linkName(const Slot& s);  
+                                      // | "reset": to be added again
 
 }  // namespace bridge
 

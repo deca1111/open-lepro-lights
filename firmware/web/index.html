@@ -119,6 +119,8 @@ const TEXTS = {
     allOn: 'All on', allOff: 'All off', white: 'White', colour: 'Colour', off: 'Off',
     warm: 'Warm', neutral: 'Neutral', cool: 'Cool', hue: 'hue',
     connecting: 'Connecting…', offline: 'Out of range or switched off at the wall',
+    reset: 'Reset, blinks blue: remove it, then add it again to use it here',
+    needsReset: 'Removed, but the bulb could not be reset. To use it elsewhere, switch it off and on 3 or 4 times, waiting 2 s each time, until it blinks blue.',
     bulb: 'Bulb', rename: 'Rename', blink: 'Blink', remove: 'Remove',
     confirmRemove: n => `Remove “${n}”?`, noBulb: 'No bulbs yet.',
     add: 'Add', full: n => `Maximum reached (${n} bulbs per bridge).`, searching: 'Searching…',
@@ -144,6 +146,8 @@ const TEXTS = {
     allOn: 'Tout allumer', allOff: 'Tout éteindre', white: 'Blanc', colour: 'Couleur', off: 'Éteinte',
     warm: 'Chaud', neutral: 'Neutre', cool: 'Froid', hue: 'teinte',
     connecting: 'Connexion…', offline: 'Hors de portée ou éteinte au mur',
+    reset: 'Réinitialisée, clignote en bleu : retire-la puis ajoute-la pour l’utiliser ici',
+    needsReset: 'Ampoule retirée, mais elle n’a pas pu être réinitialisée. Pour l’utiliser ailleurs, éteins-la et rallume-la 3 ou 4 fois, en attendant 2 s à chaque fois, jusqu’à ce qu’elle clignote en bleu.',
     bulb: 'Ampoule', rename: 'Renommer', blink: 'Faire clignoter', remove: 'Retirer',
     confirmRemove: n => `Retirer « ${n} » ?`, noBulb: 'Aucune ampoule pour l’instant.',
     add: 'Ajouter', full: n => `Maximum atteint (${n} ampoules par pont).`, searching: 'Recherche en cours…',
@@ -278,7 +282,7 @@ function makeCard(b) {
   $('#cards').append(u.card);
 }
 
-const LINK = {ready: '', connecting: T.connecting, offline: T.offline};
+const LINK = {ready: '', connecting: T.connecting, offline: T.offline, reset: T.reset};
 function paint(mac) {
   const st = L[mac], u = UI[mac], b = S.bulbs.find(x => x.mac === mac) || {};
   const [bg, glow] = preview(st);
@@ -315,7 +319,8 @@ function renderSetup() {
       return H('div', {class: 'item'}, inp,
         H('button', {onclick: () => post('/api/rename', {mac: b.mac, name: inp.value}).then(refresh)}, T.rename),
         H('button', {onclick: () => post('/api/identify', {mac: b.mac})}, T.blink),
-        H('button', {class: 'ghost', onclick: () => confirm(T.confirmRemove(b.name)) && post('/api/remove', {mac: b.mac}).then(refresh)}, T.remove),
+        H('button', {class: 'ghost', onclick: () => confirm(T.confirmRemove(b.name)) && post('/api/remove', {mac: b.mac})
+          .then(r => { refresh(); if (r.needsReset) alert(T.needsReset); })}, T.remove),
         H('div', {class: 'mac', style: 'width:100%'}, b.mac));
     }) : [H('div', {class: 'item'}, H('small', {}, T.noBulb))]));
   }

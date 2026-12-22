@@ -37,14 +37,19 @@ LeproBulb::LeproBulb(const char* mac) {
 
 LeproBulb::~LeproBulb() {
   if (client_) {
+    // Notifications use this object and its queue until the link is really
+    // down: wait for it before freeing them.
+    if (client_->isConnected()) client_->disconnect();
+    for (int i = 0; linkUp_ && i < 200; i++) delay(5);
     client_->setClientCallbacks(nullptr, false);
-    NimBLEDevice::deleteClient(client_);  // disconnects if needed
+    NimBLEDevice::deleteClient(client_);
   }
   vQueueDelete(rxQueue_);
 }
 
 void LeproBulb::Callbacks::onDisconnect(NimBLEClient*, int reason) {
   bulb->dropReason_ = reason;
+  bulb->linkUp_ = false;
   bulb->dropped_ = true;
 }
 
@@ -61,7 +66,9 @@ bool LeproBulb::connect(const NimBLEAddress& addr, bool bond,
   }
   client_->setConnectTimeout(timeoutMs);
   dropped_ = false;
+  linkUp_ = true;  // before connecting: the link may drop at once
   if (!client_->connect(addr)) {
+    linkUp_ = client_->isConnected();
     LOGF("[%s] connection failed\n", mac_);
     return false;
   }
@@ -302,7 +309,8 @@ void LeproBulb::handleFrame(const lepro::Frame& f) {
           LOGF("[%s] new bulb: setting it up\n", mac_);
           bonding_ = true;
           handshakeAt_ = millis();
-          sendEncrypted(lepro::CMD_BOND, BOND_PAYLOAD, sizeof BOND_PAYLOAD);
+          bondSent_ |= sendEncrypted(lepro::CMD_BOND, BOND_PAYLOAD,
+                                     sizeof BOND_PAYLOAD);
           break;
         }
         link_ = Link::Ready;
@@ -318,7 +326,6 @@ void LeproBulb::handleFrame(const lepro::Frame& f) {
         break;
       }
       link_ = Link::Ready;
-      bonded_ = true;
       LOGF("[%s] set up, ready\n", mac_);
       queryState();
       break;
