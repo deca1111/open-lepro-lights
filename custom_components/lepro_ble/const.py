@@ -14,6 +14,3 @@ UNKNOWN_STATE_UPDATE_INTERVAL = timedelta(seconds=60)
 # Colour temperature range of the bulb, mapped onto its 0-1000 scale.
 MIN_KELVIN = 2700
 MAX_KELVIN = 6500
-
-# Advertised Bluetooth name of the bulbs (same as the manifest matcher).
-LOCAL_NAME = "LP"

@@ -16,34 +16,43 @@ from homeassistant.components.bluetooth import (
     MONOTONIC_TIME,
     BluetoothServiceInfoBleak,
 )
+from homeassistant.components.bluetooth.match import IntegrationMatcher
 from homeassistant.config_entries import SOURCE_BLUETOOTH, SOURCE_USER
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.loader import async_get_bluetooth
 
-from . import ADDRESS
+from . import (
+    ADDRESS,
+    ADVERTISED_UUID,
+    NEW_BULB_DATA,
+    SET_UP_DATA,
+)
 
 OTHER_ADDRESS = "FC:E8:C0:AA:BB:CC"
 
 
 def _service_info(
-    address: str = ADDRESS, name: str = "LP"
+    address: str = ADDRESS,
+    name: str = "LP",
+    manufacturer_data: dict[int, bytes] = SET_UP_DATA,
 ) -> BluetoothServiceInfoBleak:
     """An advertisement as the Bluetooth manager hands it to a flow."""
     return BluetoothServiceInfoBleak(
         name=name,
         address=address,
         rssi=-60,
-        manufacturer_data={},
+        manufacturer_data=manufacturer_data,
         service_data={},
-        service_uuids=[],
+        service_uuids=[ADVERTISED_UUID],
         source="local",
         device=BLEDevice(address, name, {}),
         advertisement=AdvertisementData(
             local_name=name,
-            manufacturer_data={},
+            manufacturer_data=manufacturer_data,
             service_data={},
-            service_uuids=[],
+            service_uuids=[ADVERTISED_UUID],
             tx_power=None,
             rssi=-60,
             platform_data=(),
@@ -244,3 +253,111 @@ async def test_user_no_devices_aborts(
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "no_devices_found"
+
+
+async def _discover_new_bulb(hass: HomeAssistant):
+    return await _start_discovery(hass, _service_info(manufacturer_data=NEW_BULB_DATA))
+
+
+async def test_new_bulb_is_bonded_when_added(
+    hass: HomeAssistant, mock_device: MagicMock, known_ble_device: None
+) -> None:
+    """A bulb blinking blue is set up, but only once the user confirms."""
+    result = await _discover_new_bulb(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "new_bulb"
+    mock_device.bond.assert_not_called()
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {CONF_ADDRESS: ADDRESS}
+    mock_device.bond.assert_awaited_once()
+    mock_device.stop.assert_awaited()
+
+
+@pytest.mark.parametrize("data", [SET_UP_DATA, {}, {0x504C: b"\x20"}])
+async def test_other_bulbs_are_never_bonded(
+    hass: HomeAssistant, mock_device: MagicMock, known_ble_device: None, data
+) -> None:
+    """Already set up, or not known to be new: added without a bond."""
+    result = await _start_discovery(hass, _service_info(manufacturer_data=data))
+    assert result["type"] is FlowResultType.MENU
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "add"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    mock_device.bond.assert_not_called()
+
+
+async def test_new_bulb_failure_can_be_retried(
+    hass: HomeAssistant, mock_device: MagicMock, known_ble_device: None
+) -> None:
+    """A failed setup creates nothing and lets the user try again."""
+    mock_device.bond.side_effect = LeproConnectionError("boom")
+    result = await _discover_new_bulb(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "setup_failed"
+    assert result["errors"] == {"base": "cannot_connect"}
+    mock_device.stop.assert_awaited_once()
+    assert not hass.config_entries.async_entries(DOMAIN)
+
+    mock_device.bond.side_effect = None
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "new_bulb"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_new_bulb_out_of_range(
+    hass: HomeAssistant, mock_device: MagicMock
+) -> None:
+    """No connectable device known: nothing is sent."""
+    result = await _discover_new_bulb(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "setup_failed"
+    mock_device.bond.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("first", "latest", "bonds"),
+    [(SET_UP_DATA, NEW_BULB_DATA, 1), (NEW_BULB_DATA, SET_UP_DATA, 0)],
+)
+async def test_latest_advertisement_decides(
+    hass: HomeAssistant,
+    mock_device: MagicMock,
+    known_ble_device: None,
+    first,
+    latest,
+    bonds: int,
+) -> None:
+    """The bulb was reset, or set up elsewhere, while the form was open."""
+    result = await _start_discovery(hass, _service_info(manufacturer_data=first))
+    with patch(
+        "custom_components.lepro_ble.config_flow.bluetooth.async_last_service_info",
+        return_value=_service_info(manufacturer_data=latest),
+    ):
+        choice = {"next_step_id": "add"} if first is SET_UP_DATA else {}
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], choice
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert mock_device.bond.await_count == bonds
+
+
+@pytest.mark.parametrize(
+    ("changes", "matches"),
+    [
+        ({}, True),
+        ({"manufacturer_data": NEW_BULB_DATA}, True),
+        ({"name": "LP2"}, False),
+        ({"service_uuids": []}, False),
+    ],
+)
+async def test_manifest_matcher(hass: HomeAssistant, changes, matches: bool) -> None:
+    """Home Assistant recognises the real advertisements, and only those."""
+    matcher = IntegrationMatcher(await async_get_bluetooth(hass))
+    matcher.async_setup()
+    info = _service_info()
+    for name, value in changes.items():
+        setattr(info, name, value)
+    assert (DOMAIN in matcher.match_domains(info)) is matches

@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Ajouter une ampoule Lepro",
-        "description": "Choisissez l'ampoule à ajouter. Les ampoules déjà ajoutées ne sont pas listées.",
+        "description": "Choisissez l'ampoule à ajouter. Les ampoules déjà ajoutées ne sont pas listées.\n\nIl en manque une ? Réinitialisez-la : éteignez-la et rallumez-la 3 ou 4 fois, en attendant 2 secondes à chaque fois, jusqu'à ce qu'elle clignote en bleu. Puis recommencez.",
         "data": {
           "address": "Ampoule"
         }
@@ -20,6 +20,14 @@
       "identify_failed": {
         "title": "{name}",
         "description": "L'ampoule {name} ({address}) n'a pas répondu. Vérifiez qu'elle est alimentée et à portée, puis continuez."
+      },
+      "new_bulb": {
+        "title": "{name}",
+        "description": "{name} ({address}) est une ampoule neuve ou réinitialisée : elle clignote en bleu.\n\nValidez pour la configurer et l'ajouter à Home Assistant. L'app Lepro n'est pas nécessaire."
+      },
+      "setup_failed": {
+        "title": "{name}",
+        "description": "L'ampoule {name} ({address}) n'a pas pu être configurée. Vérifiez qu'elle clignote toujours en bleu et qu'elle est à portée, puis continuez pour réessayer."
       }
     },
     "error": {
@@ -28,7 +36,7 @@
     "abort": {
       "already_configured": "Cette ampoule est déjà ajoutée.",
       "already_in_progress": "Cette ampoule est en cours d'ajout.",
-      "no_devices_found": "Aucune nouvelle ampoule Lepro à proximité."
+      "no_devices_found": "Aucune nouvelle ampoule Lepro à proximité. Fermez l'app Lepro. Si l'ampoule n'apparaît toujours pas, réinitialisez-la : éteignez-la et rallumez-la 3 ou 4 fois, en attendant 2 secondes à chaque fois, jusqu'à ce qu'elle clignote en bleu. Puis réessayez."
     }
   }
 }

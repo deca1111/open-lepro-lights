@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Add a Lepro bulb",
-        "description": "Choose the bulb to add. Bulbs already added are not listed.",
+        "description": "Choose the bulb to add. Bulbs already added are not listed.\n\nBulb missing? Reset it: switch it off and on 3 or 4 times, waiting 2 seconds each time, until it blinks blue. Then start again.",
         "data": {
           "address": "Bulb"
         }
@@ -20,6 +20,14 @@
       "identify_failed": {
         "title": "{name}",
         "description": "The bulb {name} ({address}) did not answer. Check that it is powered and within range, then continue."
+      },
+      "new_bulb": {
+        "title": "{name}",
+        "description": "{name} ({address}) is a new or reset bulb: it is blinking blue.\n\nSubmit to set it up and add it to Home Assistant. The Lepro app is not needed."
+      },
+      "setup_failed": {
+        "title": "{name}",
+        "description": "The bulb {name} ({address}) could not be set up. Check that it is still blinking blue and within range, then continue to try again."
       }
     },
     "error": {
@@ -28,7 +36,7 @@
     "abort": {
       "already_configured": "This bulb is already added.",
       "already_in_progress": "This bulb is already being added.",
-      "no_devices_found": "No new Lepro bulb found nearby."
+      "no_devices_found": "No new Lepro bulb found nearby. Close the Lepro app. If the bulb is still missing, reset it: switch it off and on 3 or 4 times, waiting 2 seconds each time, until it blinks blue. Then try again."
     }
   }
 }

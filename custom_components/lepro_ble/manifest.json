@@ -4,6 +4,7 @@
   "bluetooth": [
     {
       "local_name": "LP",
+      "service_uuid": "0000a501-0000-1000-8000-00805f9b34fb",
       "connectable": true
     }
   ],
