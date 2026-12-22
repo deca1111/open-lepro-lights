@@ -107,9 +107,10 @@ waiting: add it as usual.
 
 ### Remove a bulb
 
-Delete it in Home Assistant while it is switched on. If Home Assistant set it
-up, it blinks blue again, ready to be used elsewhere (Home Assistant may offer
-to add it again: just ignore it). If the Lepro app set it up, it keeps working
+Delete it in Home Assistant (or press **Remove** on the bridge's page) while it
+is switched on. If Home Assistant or the bridge set it up, it blinks blue
+again, ready to be used elsewhere (Home Assistant may offer to add it again:
+just ignore it). If the Lepro app set it up, it keeps working
 with the app. If it was out of range or switched off, reset it by hand as
 above.
 

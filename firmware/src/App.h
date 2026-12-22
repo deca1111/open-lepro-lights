@@ -24,6 +24,7 @@ struct Slot {
   uint32_t nextTry = 0;    // next connection attempt
   lepro::Setup setup = lepro::Setup::Unknown;  // from its advertisements
   bool justAdded = false;  // by the user, not connected yet: may be set up
+  bool setUpHere = false;  // set up by this bridge: reset it when removed
   uint8_t blinkSteps = 0;  // > 0 while "Blink" runs
   bool blinkRestore = false;
   uint32_t blinkAt = 0;

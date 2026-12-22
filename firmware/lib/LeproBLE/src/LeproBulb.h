@@ -45,6 +45,11 @@ class LeproBulb {
   bool connect(const NimBLEAddress& addr, bool bond = false,
                uint32_t timeoutMs = 4000);
   void disconnect();
+  // True once connect(..., bond = true) has set the bulb up.
+  bool wasBonded() const { return bonded_; }
+  // Makes the bulb forget its setup: it blinks blue, like a new one. Must be
+  // ready(). Blocking (<= timeoutMs). true = the bulb confirmed.
+  bool unbond(uint32_t timeoutMs = 1500);
   // Call often: handles replies, detects disconnections.
   void poll();
 
@@ -85,6 +90,8 @@ class LeproBulb {
   uint32_t handshakeAt_ = 0;
   bool bond_ = false;     // set the bulb up after the handshake
   bool bonding_ = false;  // waiting for the reply
+  bool bonded_ = false;
+  bool unbonded_ = false;
   LeproState state_;
 
   NimBLEClient* client_ = nullptr;

@@ -55,6 +55,7 @@ static void save() {
   for (int i = 0; i < nSlots; i++) {
     prefs.putString(("m" + String(i)).c_str(), slots[i].bulb->mac());
     prefs.putString(("n" + String(i)).c_str(), slots[i].name);
+    prefs.putBool(("b" + String(i)).c_str(), slots[i].setUpHere);
   }
   prefs.end();
 }
@@ -68,6 +69,7 @@ static void load() {
     if (mac.length() == 17) {
       slots[nSlots].bulb = new LeproBulb(mac.c_str());
       slots[nSlots].name = name.length() ? name : "Bulb " + String(i + 1);
+      slots[nSlots].setUpHere = prefs.getBool(("b" + String(i)).c_str(), false);
       nSlots++;
     }
   }
@@ -113,6 +115,9 @@ bool add(const String& macIn, const String& name) {
 bool remove(const String& mac) {
   int i = find(mac);
   if (i < 0) return false;
+  // A bulb set up with the Lepro app is left as it is. One that is out of range
+  // cannot be reset: the user does it with the wall switch.
+  if (slots[i].setUpHere) slots[i].bulb->unbond();
   delete slots[i].bulb;  // closes the connection
   for (int j = i; j < nSlots - 1; j++) slots[j] = slots[j + 1];
   nSlots--;
@@ -236,7 +241,13 @@ void loop() {
     Slot& s = slots[i];
     s.bulb->poll();
     runBlink(s);
-    if (s.bulb->ready()) s.justAdded = false;
+    if (s.justAdded && s.bulb->ready()) {
+      s.justAdded = false;
+      if (s.bulb->wasBonded()) {
+        s.setUpHere = true;
+        save();
+      }
+    }
     if (s.bulb->link() != LeproBulb::Link::Offline) continue;
     needScan = true;  // a bulb is missing: listen to advertisements
     if (!toConnect && s.addrKnown && millis() - s.lastSeen < SEEN_FRESH_MS &&

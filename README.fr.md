@@ -118,8 +118,9 @@ blanc chaud. Elle attend toujours : ajoutez-la normalement.
 
 ### Retirer une ampoule
 
-Supprimez-la dans Home Assistant pendant qu'elle est allumée. Si c'est Home
-Assistant qui l'a configurée, elle clignote de nouveau en bleu, prête à servir
+Supprimez-la dans Home Assistant (ou appuyez sur **Retirer** dans la page du
+pont) pendant qu'elle est allumée. Si c'est Home Assistant ou le pont qui l'a
+configurée, elle clignote de nouveau en bleu, prête à servir
 ailleurs (Home Assistant peut proposer de la rajouter : ignorez-le). Si c'est
 l'app Lepro qui l'a configurée, elle continue de fonctionner avec l'app. Si
 elle était hors de portée ou éteinte, réinitialisez-la à la main comme

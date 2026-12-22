@@ -11,6 +11,9 @@ static const NimBLEUUID NOTIFY_UUID("1e2aa503-7292-4263-a8f1-be907f039a1f");
 static constexpr uint32_t FALLBACK_EPOCH = 1796515200;  // 6 Dec 2026
 static constexpr uint32_t HANDSHAKE_TIMEOUT_MS = 3000;
 
+// Of both bond and unbond: u32 5A5AA5A5, u32 0.
+static const uint8_t BOND_PAYLOAD[8] = {0x5A, 0x5A, 0xA5, 0xA5};
+
 Print* LeproBulb::log = nullptr;
 bool LeproBulb::verbose = false;
 
@@ -192,6 +195,19 @@ bool LeproBulb::queryState() {
   return sendEncrypted(lepro::CMD_DP_QUERY, (const uint8_t*)q, sizeof q);
 }
 
+bool LeproBulb::unbond(uint32_t timeoutMs) {
+  if (!ready()) return false;
+  unbonded_ = false;
+  if (!sendEncrypted(lepro::CMD_UNBOND, BOND_PAYLOAD, sizeof BOND_PAYLOAD))
+    return false;
+  uint32_t start = millis();
+  while (!unbonded_ && ready() && millis() - start < timeoutMs) {
+    delay(10);
+    poll();
+  }
+  return unbonded_;
+}
+
 bool LeproBulb::setPower(bool on) {
   if (!sendJson(on ? "{\"d1\":1}" : "{\"d1\":0}")) return false;
   state_.on = on;
@@ -281,14 +297,12 @@ void LeproBulb::handleFrame(const lepro::Frame& f) {
 
   switch (f.cmd) {
     case lepro::CMD_DEVINFO:
-    case lepro::CMD_DEVINFO_ALT:
       if (link_ == Link::Handshake && !bonding_) {
         if (bond_) {
-          static const uint8_t bond[8] = {0x5A, 0x5A, 0xA5, 0xA5};
           LOGF("[%s] new bulb: setting it up\n", mac_);
           bonding_ = true;
           handshakeAt_ = millis();
-          sendEncrypted(lepro::CMD_BOND, bond, sizeof bond);
+          sendEncrypted(lepro::CMD_BOND, BOND_PAYLOAD, sizeof BOND_PAYLOAD);
           break;
         }
         link_ = Link::Ready;
@@ -304,8 +318,13 @@ void LeproBulb::handleFrame(const lepro::Frame& f) {
         break;
       }
       link_ = Link::Ready;
+      bonded_ = true;
       LOGF("[%s] set up, ready\n", mac_);
       queryState();
+      break;
+    case lepro::CMD_UNBOND_REPLY:
+      unbonded_ = status == 0;
+      LOGF("[%s] reset %s\n", mac_, unbonded_ ? "done" : "refused");
       break;
     case lepro::CMD_ACK:
       if (status != 0) LOGF("[%s] command rejected (status %lu)\n", mac_,
