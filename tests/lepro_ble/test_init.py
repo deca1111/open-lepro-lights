@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from copy import copy
 from datetime import timedelta
 from unittest.mock import MagicMock, call, patch
 
@@ -24,7 +25,7 @@ from homeassistant.core import HomeAssistant
 
 from tests.conftest import fire_unavailable_check, inject_bluetooth_service_info
 
-from . import ADDRESS, LEPRO_SERVICE_INFO
+from . import ADDRESS, LEPRO_SERVICE_INFO, NEW_BULB_DATA
 
 STATE = LeproState(on=True, bright=500, temp=200)
 
@@ -285,3 +286,49 @@ async def test_remove_unreachable_bulb(
     mock_device.unbond.side_effect = LeproConnectionError("boom")
     await _remove(hass, {CONF_SET_UP_HERE: True})
     assert "until it blinks blue" in caplog.text
+
+
+@pytest.mark.parametrize("then_set_up_elsewhere", [False, True])
+async def test_bulb_reset_by_hand_is_no_longer_ours(
+    hass: HomeAssistant, mock_device: MagicMock, then_set_up_elsewhere: bool
+) -> None:
+    """Reset at the switch, maybe moved to the Lepro app: removal leaves it."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=ADDRESS,
+        data={CONF_ADDRESS: ADDRESS, CONF_SET_UP_HERE: True},
+    )
+    entry.add_to_hass(hass)
+    await _setup(hass, entry)
+    assert entry.data[CONF_SET_UP_HERE]
+
+    new = copy(LEPRO_SERVICE_INFO)
+    new.manufacturer_data = NEW_BULB_DATA
+    inject_bluetooth_service_info(hass, new)
+    await hass.async_block_till_done()
+    assert entry.data == {CONF_ADDRESS: ADDRESS}
+    if then_set_up_elsewhere:
+        inject_bluetooth_service_info(hass, LEPRO_SERVICE_INFO)
+        await hass.async_block_till_done()
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    mock_device.unbond.assert_not_called()
+
+
+async def test_advertisement_from_before_the_setup_is_ignored(
+    hass: HomeAssistant, mock_device: MagicMock
+) -> None:
+    """The config flow has just set the bulb up: the last one still says new."""
+    new = copy(LEPRO_SERVICE_INFO)
+    new.manufacturer_data = NEW_BULB_DATA
+    inject_bluetooth_service_info(hass, new)
+    await hass.async_block_till_done()
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=ADDRESS,
+        data={CONF_ADDRESS: ADDRESS, CONF_SET_UP_HERE: True},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.data[CONF_SET_UP_HERE]

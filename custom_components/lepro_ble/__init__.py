@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from lepro_ble import BLEAK_EXCEPTIONS, LeproDevice, LeproError
+from lepro_ble import BLEAK_EXCEPTIONS, LeproDevice, LeproError, is_set_up
 
 from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth.match import ADDRESS, BluetoothCallbackMatcher
@@ -28,6 +28,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LeproConfigEntry) -> boo
         raise ConfigEntryNotReady(f"Could not find the Lepro bulb {address}")
 
     device = LeproDevice(ble_device)
+    setup_time = bluetooth.MONOTONIC_TIME()
     coordinator = LeproCoordinator(hass, entry, device)
 
     @callback
@@ -38,6 +39,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: LeproConfigEntry) -> boo
         """Advertisement: connect through this path next time; available."""
         device.set_ble_device(service_info.device)
         coordinator.async_set_available(True)
+        if (
+            entry.data.get(CONF_SET_UP_HERE)
+            and is_set_up(service_info.manufacturer_data) is False
+            # Not the replayed one from before the config flow set it up.
+            and service_info.time > setup_time
+        ):
+            # Reset at the switch: whoever sets it up next owns it, so removing
+            # this entry must not reset it again.
+            data = {k: v for k, v in entry.data.items() if k != CONF_SET_UP_HERE}
+            hass.config_entries.async_update_entry(entry, data=data)
 
     @callback
     def _async_unavailable(service_info: bluetooth.BluetoothServiceInfoBleak) -> None:
@@ -90,6 +101,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: LeproConfigEntry) -> No
     if not entry.data.get(CONF_SET_UP_HERE):
         return
     address: str = entry.data[CONF_ADDRESS].upper()
+    info = bluetooth.async_last_service_info(hass, address, True)
+    if info is not None and is_set_up(info.manufacturer_data) is False:
+        return  # already reset
     ble_device = bluetooth.async_ble_device_from_address(hass, address, True)
     if ble_device is not None:
         device = LeproDevice(ble_device)

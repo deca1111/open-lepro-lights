@@ -47,6 +47,8 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
         self._discovered_devices: dict[str, bluetooth.BluetoothServiceInfoBleak] = {}
         # The user confirmed that this new bulb is to be set up.
         self._new_bulb_confirmed = False
+        # A bond was tried and its result is unknown (no reply).
+        self._bond_unconfirmed = False
 
     async def async_step_bluetooth(
         self, discovery_info: bluetooth.BluetoothServiceInfoBleak
@@ -190,6 +192,7 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
             return "setup_rejected"
         except (LeproError, *BLEAK_EXCEPTIONS) as err:
             _LOGGER.debug("Could not set up %s: %s", address, err)
+            self._bond_unconfirmed = True
             return "cannot_connect"
         finally:
             await device.stop()
@@ -226,5 +229,8 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
                 return await self.async_step_new_bulb()
             if error := await self._async_set_up_bulb(address):
                 return await self.async_step_setup_failed(error=error)
+            data[CONF_SET_UP_HERE] = True
+        elif self._bond_unconfirmed:
+            # Set up now: the bond had worked, only its reply was lost.
             data[CONF_SET_UP_HERE] = True
         return self.async_create_entry(title=bulb_title(address), data=data)

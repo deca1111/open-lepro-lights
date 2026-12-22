@@ -379,3 +379,24 @@ async def test_manifest_matcher(hass: HomeAssistant, changes, matches: bool) -> 
     for name, value in changes.items():
         setattr(info, name, value)
     assert (DOMAIN in matcher.match_domains(info)) is matches
+
+
+async def test_lost_bond_reply_still_counts(
+    hass: HomeAssistant, mock_device: MagicMock, known_ble_device: None
+) -> None:
+    """No reply, but the bulb then says it is set up: it was set up here."""
+    mock_device.bond.side_effect = LeproConnectionError("no reply")
+    result = await _discover_new_bulb(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "setup_failed"
+    with patch(
+        "custom_components.lepro_ble.config_flow.bluetooth.async_last_service_info",
+        return_value=_service_info(),
+    ):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+        assert result["type"] is FlowResultType.MENU
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "add"}
+        )
+    assert result["data"] == {CONF_ADDRESS: ADDRESS, CONF_SET_UP_HERE: True}
+    mock_device.bond.assert_awaited_once()
