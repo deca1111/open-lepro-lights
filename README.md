@@ -57,9 +57,27 @@ with active connections.
 2. Paste `https://github.com/deca1111/open-lepro-lights`, choose the type
    **Integration**, and add it.
 3. Download **Open Lepro Lights**, then restart Home Assistant.
-4. Your bulbs appear under **Settings → Devices & services** as discovered
-   devices. Otherwise use **Add integration → Open Lepro Lights**.
-5. Press **Blink** to see which bulb is which, then **Add**.
+4. Make the bulb blink blue, see [below](#connect-a-bulb).
+5. It appears under **Settings → Devices & services** as a discovered device.
+   Otherwise use **Add integration → Open Lepro Lights**. Confirm, and it
+   stops blinking: it is ready.
+
+### Connect a bulb
+
+**You never need the Lepro app.** A bulb that **blinks blue** is waiting to be
+set up, and Home Assistant does it when you add the bulb.
+
+- **New bulb:** screw it in and switch it on. It should already blink blue.
+- **Bulb already used with the Lepro app:** reset it. Switch it off, wait
+  2 seconds, switch it on again, and repeat 3 or 4 times until it blinks
+  blue. This removes it from the Lepro app.
+
+Add several bulbs one at a time, to know which one is which. A bulb that is
+already set up and does not blink can also be added without a reset: press
+**Blink** to recognise it, then **Add**.
+
+If you reset a bulb that is already in Home Assistant, delete it there and
+add it again.
 
 Each bulb becomes a light with on/off, brightness, white temperature and
 colour. The integration connects on demand and disconnects after 15 s of
@@ -218,6 +236,10 @@ does the same job for Python projects: `pip install lepro-ble`.
   and the name is exact: the serial monitor lists the networks it can see.
   Super Mini boards have a weak antenna, so the bridge already lowers its
   transmit power, which helps a lot.
+- **Home Assistant does not find a bulb, or its state stays unknown.** Close
+  the Lepro app on every phone, check that the bulb is in range, then reset
+  it until it blinks blue and add it (again): see
+  [Connect a bulb](#connect-a-bulb).
 - **A bulb shows "Out of range or switched off at the wall".** Check its
   wall switch, close the Lepro app on every
   phone, move the bridge closer, or power-cycle the bulb.

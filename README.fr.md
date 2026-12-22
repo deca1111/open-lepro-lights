@@ -63,11 +63,31 @@ avec connexions actives.
 2. Collez `https://github.com/deca1111/open-lepro-lights`, choisissez le type
    **Intégration** et ajoutez-le.
 3. Téléchargez **Open Lepro Lights**, puis redémarrez Home Assistant.
-4. Vos ampoules apparaissent dans **Paramètres → Appareils et services**
-   comme appareils découverts. Sinon, utilisez **Ajouter une intégration →
-   Open Lepro Lights**.
-5. Appuyez sur **Faire clignoter** pour savoir quelle ampoule est laquelle,
-   puis sur **Ajouter**.
+4. Faites clignoter l'ampoule en bleu, voir
+   [ci-dessous](#connecter-une-ampoule).
+5. Elle apparaît dans **Paramètres → Appareils et services** comme appareil
+   découvert. Sinon, utilisez **Ajouter une intégration → Open Lepro
+   Lights**. Validez : elle arrête de clignoter, elle est prête.
+
+### Connecter une ampoule
+
+**Vous n'avez jamais besoin de l'app Lepro.** Une ampoule qui **clignote en
+bleu** attend d'être configurée, et Home Assistant s'en charge quand vous
+l'ajoutez.
+
+- **Ampoule neuve :** vissez-la et allumez-la. Elle devrait déjà clignoter en
+  bleu.
+- **Ampoule déjà utilisée avec l'app Lepro :** réinitialisez-la. Éteignez-la,
+  attendez 2 secondes, rallumez-la, et recommencez 3 ou 4 fois jusqu'à ce
+  qu'elle clignote en bleu. Cela la retire de l'app Lepro.
+
+Ajoutez vos ampoules une par une, pour savoir laquelle est laquelle. Une
+ampoule déjà configurée, qui ne clignote pas, peut aussi être ajoutée sans
+réinitialisation : appuyez sur **Faire clignoter** pour la reconnaître, puis
+sur **Ajouter**.
+
+Si vous réinitialisez une ampoule déjà présente dans Home Assistant,
+supprimez-la puis ajoutez-la de nouveau.
 
 Chaque ampoule devient une lumière avec allumage, luminosité, température de
 blanc et couleur. L'intégration se connecte à la demande et se déconnecte
@@ -234,6 +254,11 @@ Python `lepro-ble` rend le même service aux projets Python :
   2,4 GHz et que le nom est exact : le moniteur série liste les réseaux qu'il
   voit. Les cartes Super Mini ont une antenne faible ; le pont réduit déjà sa
   puissance d'émission, ce qui aide beaucoup.
+- **Home Assistant ne trouve pas une ampoule, ou son état reste inconnu.**
+  Fermez l'app Lepro sur tous les téléphones, vérifiez que l'ampoule est à
+  portée, puis réinitialisez-la jusqu'à ce qu'elle clignote en bleu et
+  ajoutez-la (de nouveau) : voir
+  [Connecter une ampoule](#connecter-une-ampoule).
 - **Une ampoule affiche « Hors de portée ou éteinte au mur ».** Vérifiez son
   interrupteur, fermez l'app Lepro sur tous les téléphones, rapprochez le
   pont, ou coupez puis rallumez l'ampoule.

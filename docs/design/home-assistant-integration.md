@@ -49,9 +49,12 @@ Home Assistant community).
 ## Anti-goals (failure even if it "works")
 
 - **Never change the bulb's own setup.**
-  - Never send the bond (`0x1002`) or unbind (`0x1004`) commands.
+  - Never send the unbind command (`0x1004`).
+  - Bond (`0x1002`) only a new or reset bulb, and only when the user adds it.
+    *Revised on 2026-12-22: hardware tests showed that such a bulb does not
+    work until it is bonded, and nobody should need the Lepro app for that.*
   - Never touch Wi-Fi or OTA.
-  - The bulb must keep working with the Lepro app afterwards.
+  - A bulb already set up in the Lepro app must keep working with it.
 - **Never hold BLE connections forever.** ESPHome proxies have only about
   3 active connection slots each. An integration that pins them starves
   every other Bluetooth device in the house.
@@ -66,10 +69,9 @@ Home Assistant community).
   C++ firmware (`firmware/lib/LeproBLE/`), which is the reference
   implementation, and the test vector in `PROTOCOL.md` must pass in Python
   too.
-- **Advertising:** the bulb advertises the local name `LP`. It is not known
-  whether it also advertises the service UUID
-  `1e2aa501-7292-4263-a8f1-be907f039a1f`. Check this with a scan before
-  writing the discovery matcher. `LP` alone is a weak matcher.
+- **Advertising:** the bulb advertises the local name `LP`, the service UUID
+  `0000a501-0000-1000-8000-00805f9b34fb` (not its GATT service) and whether it
+  is set up. The discovery matcher uses the name and the UUID.
 - **No push updates:** the bulb does not send state reports by itself. State
   can be read with `0x1102` (query) → `0x1103` (report). Changes made from
   the Lepro app or a wall switch are only seen by polling.
