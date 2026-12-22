@@ -320,7 +320,7 @@ void LeproBulb::handleFrame(const lepro::Frame& f) {
       break;
     case lepro::CMD_BOND_REPLY:
       if (link_ != Link::Handshake || !bonding_) break;
-      if (status != 0) {
+      if (status != 0 && status != lepro::STATUS_ALREADY_BONDED) {
         LOGF("[%s] setup refused (status %lu)\n", mac_, (unsigned long)status);
         disconnect();
         break;

@@ -17,6 +17,7 @@ constexpr uint16_t CMD_SEARCH = 0x1000;      // handshake
 constexpr uint16_t CMD_DEVINFO = 0x1001;     //   reply: device information
 constexpr uint16_t CMD_BOND = 0x1002;        // sets up a new bulb, once
 constexpr uint16_t CMD_BOND_REPLY = 0x1003;  //   reply: u32 status
+constexpr uint32_t STATUS_ALREADY_BONDED = 7;
 constexpr uint16_t CMD_UNBOND = 0x1004;      // back to a new bulb
 constexpr uint16_t CMD_UNBOND_REPLY = 0x1005;  //   reply: u32 status
 constexpr uint16_t CMD_DP_SET = 0x1100;      // write data points (JSON)
