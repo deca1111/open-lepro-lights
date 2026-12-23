@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Ajouter une ampoule Lepro",
-        "description": "Choisissez l'ampoule à ajouter. Les ampoules déjà ajoutées ne sont pas listées.\n\nIl en manque une ? Si elle est déjà dans Home Assistant, supprimez-la d'abord. Puis réinitialisez-la : éteignez-la et rallumez-la 3 ou 4 fois, en attendant 2 secondes à chaque fois, jusqu'à ce qu'elle clignote en bleu, et recommencez.",
+        "description": "Choisissez l'ampoule à ajouter. Les ampoules déjà ajoutées ne sont pas listées. Les lettres et chiffres après le nom sont la fin de l'adresse Bluetooth de l'ampoule : ils servent à distinguer plusieurs ampoules, et vous pourrez la renommer ensuite.\n\nIl en manque une ? Si elle est déjà dans Home Assistant, supprimez-la d'abord. Puis réinitialisez-la : éteignez-la et rallumez-la 3 ou 4 fois, en attendant 2 secondes à chaque fois, jusqu'à ce qu'elle clignote en bleu, et recommencez.",
         "data": {
           "address": "Ampoule"
         }
@@ -24,7 +24,7 @@
       },
       "new_bulb": {
         "title": "{name}",
-        "description": "{name} ({address}) est une ampoule neuve ou réinitialisée : elle clignote en bleu.\n\nValidez pour la configurer et l'ajouter à Home Assistant. L'app Lepro n'est pas nécessaire."
+        "description": "{name} ({address}) est une ampoule neuve ou réinitialisée : elle clignote en bleu, ou éclaire en blanc chaud si elle attend depuis quelques minutes.\n\nValidez pour la configurer et l'ajouter à Home Assistant. L'app Lepro n'est pas nécessaire."
       },
       "setup_failed": {
         "title": "{name}",

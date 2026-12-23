@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Add a Lepro bulb",
-        "description": "Choose the bulb to add. Bulbs already added are not listed.\n\nBulb missing? If it is already in Home Assistant, delete it there first. Then reset it: switch it off and on 3 or 4 times, waiting 2 seconds each time, until it blinks blue, and start again.",
+        "description": "Choose the bulb to add. Bulbs already added are not listed. The letters and digits after the name are the end of the bulb's Bluetooth address: they tell several bulbs apart, and you can rename the bulb later.\n\nBulb missing? If it is already in Home Assistant, delete it there first. Then reset it: switch it off and on 3 or 4 times, waiting 2 seconds each time, until it blinks blue, and start again.",
         "data": {
           "address": "Bulb"
         }
@@ -24,7 +24,7 @@
       },
       "new_bulb": {
         "title": "{name}",
-        "description": "{name} ({address}) is a new or reset bulb: it is blinking blue.\n\nSubmit to set it up and add it to Home Assistant. The Lepro app is not needed."
+        "description": "{name} ({address}) is a new or reset bulb: it blinks blue, or lights up warm white if it has been waiting for a few minutes.\n\nSubmit to set it up and add it to Home Assistant. The Lepro app is not needed."
       },
       "setup_failed": {
         "title": "{name}",

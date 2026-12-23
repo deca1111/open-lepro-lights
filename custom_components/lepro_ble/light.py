@@ -85,6 +85,8 @@ class LeproLight(CoordinatorEntity[LeproCoordinator], LightEntity):
         self._attr_device_info = DeviceInfo(
             connections={(CONNECTION_BLUETOOTH, address)},
             manufacturer="Lepro",
+            # The bulb does not say which model it is.
+            model="Bluetooth bulb",
             name=entry.title,
             sw_version=self._device.firmware_version,
         )
