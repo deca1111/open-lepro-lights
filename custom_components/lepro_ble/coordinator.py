@@ -106,11 +106,10 @@ class LeproCoordinator(DataUpdateCoordinator[LeproState]):
         if version is None or version == self._sw_version:
             return
         registry = dr.async_get(self.hass)
-        entry = registry.async_get_device(
-            connections={(dr.CONNECTION_BLUETOOTH, self.device.address)}
-        )
-        if entry is None:
-            return  # not created yet: the entity's DeviceInfo carries it
-        self._sw_version = version
-        if entry.sw_version != version:
-            registry.async_update_device(entry.id, sw_version=version)
+        # One device per entry. None yet: the entity's DeviceInfo carries it.
+        for device in dr.async_entries_for_config_entry(
+            registry, self.config_entry.entry_id
+        ):
+            self._sw_version = version
+            if device.sw_version != version:
+                registry.async_update_device(device.id, sw_version=version)
