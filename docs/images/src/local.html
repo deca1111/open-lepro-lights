@@ -1,19 +1,27 @@
 <!doctype html><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700;800&display=block" rel="stylesheet">
-<style>*{box-sizing:border-box}body{margin:0}#b{width:1280px;height:640px;font-family:Gabarito,sans-serif;background:#fff3e2}text{font-family:Gabarito,sans-serif;fill:#231a33;font-size:24px;font-weight:500}.t{font-size:38px;font-weight:800}.m{text-anchor:middle}.w{fill:#fff}</style>
-<div id="b"><svg viewBox="0 0 1280 640" width="1280" height="640"><defs>
-<marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c22750"/></marker>
-<marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0b6fa8"/></marker>
-<g id="house"><path d="M0 150 220 0 440 150V400H0z" fill="#fff" stroke="#231a33" stroke-width="8" stroke-linejoin="round"/></g>
+<style>body{margin:0}text{font-family:Gabarito,sans-serif;fill:#231a33;font-size:25px;font-weight:500}.m{text-anchor:middle}.b{font-weight:700}.w{fill:#fff}.n{fill:#a3122f}.p{fill:#0b6b3a}</style>
+<svg viewBox="0 0 1280 700" width="1280" height="700" style="display:block"><defs>
+<marker id="r" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0 10 5 0 10z" fill="#d11f3f"/></marker>
+<radialGradient id="a"><stop stop-color="#ffb52e"/><stop offset=".45" stop-color="#ffc75c" stop-opacity=".65"/><stop offset="1" stop-color="#ffd98f" stop-opacity="0"/></radialGradient>
 <g id="ha"><rect x="-54" y="-54" width="108" height="108" rx="24" fill="#231a33"/><path d="M0-30 32-2v32h-64v-32z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><circle cy="12" r="7" fill="#fff"/></g>
-<g id="bu"><path d="M-17-54h34v26h-34z" fill="#231a33"/><path d="M-16-30h32c0 14 26 26 26 52a42 42 0 0 1-84 0c0-26 26-38 26-52z"/></g></defs>
-<rect x="640" width="640" height="640" fill="#cdeafb"/>
-<text class="t" x="60" y="66">Cloud integrations</text><text class="t" x="700" y="66">Open Lepro Lights</text>
-<use href="#house" x="60" y="220"/><use href="#house" x="740" y="220"/>
-<g transform="translate(44 20)"><path d="M330 214a52 52 0 0 1 10-102 72 72 0 0 1 136-18 60 60 0 0 1 82 56 34 34 0 0 1-6 64z" fill="#c22750"/><text class="m w" x="436" y="170" style="font-weight:700">Lepro servers</text></g>
-<path d="M170 390C160 250 205 178 314 176" fill="none" stroke="#c22750" stroke-width="7" stroke-dasharray="2 15" stroke-linecap="round" marker-end="url(#r)"/>
-<path d="M530 252C532 330 480 372 420 392" fill="none" stroke="#c22750" stroke-width="7" stroke-dasharray="2 15" stroke-linecap="round" marker-end="url(#r)"/>
-<use href="#ha" x="170" y="460"/><use href="#bu" x="390" y="466" fill="#ffd257"/><text class="m" x="170" y="556">Home Assistant</text><text class="m" x="390" y="556">Your bulb</text>
-<use href="#ha" x="850" y="460"/><use href="#bu" x="1070" y="466" fill="#ffd257"/><text class="m" x="850" y="556">Home Assistant</text><text class="m" x="1070" y="556">Your bulb</text>
-<path d="M920 460H1014" stroke="#0b6fa8" stroke-width="9" marker-end="url(#g)" marker-start="url(#g)"/><text class="m" x="966" y="432" style="font-weight:700;fill:#0b6fa8">Bluetooth</text>
-</svg></div>
+<g id="bu"><path d="M-17-54h34v26h-34z" fill="#231a33"/><path d="M-16-30h32c0 14 26 26 26 52a42 42 0 0 1-84 0c0-26 26-38 26-52z" fill="#ffd257"/></g>
+<path id="cl" d="M82 190a62 62 0 0 1 10-122 86 86 0 0 1 163-22 72 72 0 0 1 98 67 41 41 0 0 1-7 77z"/>
+<g id="no"><circle r="27" fill="#d11f3f"/><path d="M-10-10 10 10M10-10-10 10" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g>
+<g id="ok"><circle r="27" fill="#138a4c"/><path d="M-12 1-3 10 13-9" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></defs>
+<rect width="560" height="700" fill="#ffdfe2"/><rect x="560" width="720" height="700" fill="#cdf3d9"/>
+<use href="#no" x="67" y="64"/><text class="b n" x="108" y="75" style="font-size:34px">Other integrations</text>
+<use href="#cl" transform="translate(76 112)" fill="#d11f3f"/><text class="m b w" x="290" y="222" style="font-size:38px">Lepro servers</text><text class="m w" x="290" y="262" style="font-size:24px">every command goes here</text>
+<path d="M70 508 280 372 490 508V666H70z" fill="#fff" stroke="#231a33" stroke-width="8" stroke-linejoin="round"/>
+<path d="M150 512C76 450 62 370 104 304" fill="none" stroke="#d11f3f" stroke-width="10" stroke-dasharray="1 18" stroke-linecap="round" marker-end="url(#r)"/>
+<path d="M452 312C500 380 484 450 418 510" fill="none" stroke="#d11f3f" stroke-width="10" stroke-dasharray="1 18" stroke-linecap="round" marker-end="url(#r)"/>
+<use href="#ha" transform="translate(176 572) scale(.8)"/><use href="#bu" transform="translate(386 570) scale(.84)"/>
+<text class="m" x="176" y="648" style="font-size:22px">Home Assistant</text><text class="m" x="386" y="648" style="font-size:22px">Your bulb</text>
+<use href="#ok" x="627" y="64"/><text class="b p" x="668" y="75" style="font-size:34px">This project</text>
+<text x="600" y="150" style="font-size:60px;font-weight:800;letter-spacing:-1px">Open Lepro Lights</text>
+<g transform="translate(1078 24) scale(.42)"><use href="#cl" fill="none" stroke="#6fae86" stroke-width="9" stroke-dasharray="20 16"/><path d="M60 208 350 8" stroke="#138a4c" stroke-width="16" stroke-linecap="round"/></g>
+<text class="b p" x="600" y="206" style="font-size:34px">No server. Nothing leaves your home.</text>
+<path d="M612 410 920 250 1228 410V666H612z" fill="#fff" stroke="#138a4c" stroke-width="12" stroke-linejoin="round"/>
+<circle cx="1078" cy="490" r="122" fill="url(#a)"/><use href="#ha" transform="translate(752 494) scale(1.2)"/><use href="#bu" transform="translate(1078 494) scale(1.3)"/>
+<path d="M866 496H972" stroke="#138a4c" stroke-width="13"/><path d="M836 496l36-24v48zM1002 496l-36-24v48z" fill="#138a4c"/><text class="m b p" x="918" y="452" style="font-size:33px">Bluetooth</text>
+<text class="m" x="752" y="618" style="font-size:28px">Home Assistant</text><text class="m" x="1078" y="618" style="font-size:28px">Your bulb</text></svg>
