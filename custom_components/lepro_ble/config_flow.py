@@ -83,6 +83,8 @@ class LeproConfigFlow(ConfigFlow, domain=DOMAIN):
             self._discovered_devices[address] = info
 
         if not self._discovered_devices:
+            if not bluetooth.async_scanner_count(self.hass, connectable=True):
+                return self.async_abort(reason="no_bluetooth")
             return self.async_abort(reason="no_devices_found")
 
         return self.async_show_form(

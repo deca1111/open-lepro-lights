@@ -47,7 +47,8 @@
     "abort": {
       "already_configured": "This bulb is already added.",
       "already_in_progress": "This bulb is already being added.",
-      "no_devices_found": "No new Lepro bulb found nearby. Close the Lepro app. If the bulb is already in Home Assistant, delete it there first. Then reset it: switch it off and on 3 or 4 times, waiting 2 seconds each time, until it blinks blue, and try again."
+      "no_devices_found": "No new Lepro bulb found nearby. Close the Lepro app. If the bulb is already in Home Assistant, delete it there first. Then reset it: switch it off and on 3 or 4 times, waiting 2 seconds each time, until it blinks blue, and try again.",
+      "no_bluetooth": "Home Assistant has no working Bluetooth, so it cannot see any bulb. Plug a Bluetooth adapter into the machine running Home Assistant, or set up an ESPHome Bluetooth proxy near the bulbs. Check that Bluetooth is listed in Settings > Devices & services, then try again."
     },
     "progress": {
       "take_over": "Unpairing {name} and setting it up for Home Assistant. This takes about 20 seconds: leave the bulb switched on."

@@ -47,7 +47,8 @@
     "abort": {
       "already_configured": "Cette ampoule est déjà ajoutée.",
       "already_in_progress": "Cette ampoule est en cours d'ajout.",
-      "no_devices_found": "Aucune nouvelle ampoule Lepro à proximité. Fermez l'app Lepro. Si l'ampoule est déjà dans Home Assistant, supprimez-la d'abord. Puis réinitialisez-la : éteignez-la et rallumez-la 3 ou 4 fois, en attendant 2 secondes à chaque fois, jusqu'à ce qu'elle clignote en bleu, et réessayez."
+      "no_devices_found": "Aucune nouvelle ampoule Lepro à proximité. Fermez l'app Lepro. Si l'ampoule est déjà dans Home Assistant, supprimez-la d'abord. Puis réinitialisez-la : éteignez-la et rallumez-la 3 ou 4 fois, en attendant 2 secondes à chaque fois, jusqu'à ce qu'elle clignote en bleu, et réessayez.",
+      "no_bluetooth": "Home Assistant n'a pas de Bluetooth qui fonctionne : il ne peut donc voir aucune ampoule. Branchez un adaptateur Bluetooth sur l'appareil qui fait tourner Home Assistant, ou installez un relais Bluetooth ESPHome près des ampoules. Vérifiez que Bluetooth apparaît dans Paramètres > Appareils et services, puis réessayez."
     },
     "progress": {
       "take_over": "Désappairage de {name} et configuration pour Home Assistant. Cela prend environ 20 secondes : laissez l'ampoule allumée."

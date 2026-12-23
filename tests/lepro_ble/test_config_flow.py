@@ -243,6 +243,21 @@ async def test_user_lists_only_unconfigured(
     assert result["data"] == {CONF_ADDRESS: OTHER_ADDRESS}
 
 
+async def test_user_without_bluetooth_aborts(
+    hass: HomeAssistant, discovered: list[BluetoothServiceInfoBleak]
+) -> None:
+    """No adapter and no proxy: resetting the bulb would not help."""
+    with patch(
+        "custom_components.lepro_ble.config_flow.bluetooth.async_scanner_count",
+        return_value=0,
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_USER}
+        )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "no_bluetooth"
+
+
 async def test_user_no_devices_aborts(
     hass: HomeAssistant, discovered: list[BluetoothServiceInfoBleak]
 ) -> None:
@@ -491,3 +506,4 @@ def test_every_step_has_its_texts(lang: str) -> None:
     assert {"user", "new_bulb", "identify_failed", "setup_failed"} <= set(steps)
     assert {"cannot_connect", "setup_rejected"} <= set(config["error"])
     assert set(config["progress"]) == {"take_over"}
+    assert {"no_bluetooth", "no_devices_found"} <= set(config["abort"])
