@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/deca1111/open-lepro-lights/main/docs/images/banner.fr.png" alt="Open Lepro Lights. Vos ampoules obéissent à votre maison, pas à un cloud." width="100%">
+<img src="https://raw.githubusercontent.com/deca1111/open-lepro-lights/main/docs/images/banner.fr.png" alt="Open Lepro Lights. Reprenez vos lumières en main. Sans cloud, sans compte, sans app." width="100%">
 
 [![Release](https://img.shields.io/github/v/release/deca1111/open-lepro-lights?style=flat-square&label=release&color=0b6fa8)](https://github.com/deca1111/open-lepro-lights/releases/latest)
 [![Home Assistant 2025.3+](https://img.shields.io/badge/Home%20Assistant-2025.3%2B-18bcf2?style=flat-square&logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
@@ -16,12 +16,14 @@
 **Pilotez vos ampoules connectées Lepro en Bluetooth, depuis chez vous. Sans
 cloud, sans compte, sans l'app Lepro.**
 
-| | [Intégration Home Assistant](#home-assistant) | [Pont ESP32](#pont-esp32) |
-|---|---|---|
-| **Pour vous si** | vous utilisez Home Assistant | vous ne l'utilisez pas et voulez une simple page web |
+## Deux façons de l'utiliser
+
+| | 🏠 [**Home Assistant**](#home-assistant) | 🔌 [**Pont ESP32**](#pont-esp32) |
+|:--|:--|:--|
+| **Pour vous si** | vous utilisez Home Assistant | vous voulez une simple page web |
 | **Il vous faut** | du Bluetooth dans Home Assistant | une carte ESP32-C3 à 3 $ |
-| **Vous obtenez** | vos ampoules dans les tableaux de bord, automatisations et assistants vocaux | `http://lepro.local` sur tous vos téléphones et ordinateurs |
-| **Commencer** | [Installer l'intégration](#home-assistant) | [Installer depuis le navigateur](https://deca1111.github.io/open-lepro-lights/) |
+| **Vous obtenez** | tableaux de bord, automatisations, voix | `http://lepro.local` sur tous vos appareils |
+| | [**Installer l'intégration →**](#home-assistant) | [**Installer depuis le navigateur →**](https://deca1111.github.io/open-lepro-lights/) |
 
 ## Pourquoi en local
 
@@ -32,21 +34,18 @@ Lepro et font passer chaque commande par les serveurs de Lepro. Celle-ci parle
 directement à l'ampoule.
 
 | | Open Lepro Lights | Intégrations cloud |
-|---|---|---|
-| **Compte Lepro** | inutile | e-mail et mot de passe |
-| **App Lepro** | jamais nécessaire, même pour une ampoule neuve | nécessaire pour configurer les appareils |
-| **Vos commandes** | restent entre Home Assistant et l'ampoule | passent par les serveurs de Lepro |
-| **Panne d'internet** | continue de marcher | ne marche plus |
-| **Suivi de l'utilisation** | aucun : il n'y a pas de serveur | dépend du service cloud |
-| **Appareils** | ampoules Bluetooth, testé sur la B1 | nombreux : ampoules, rubans, lampes, prises |
-| **Scènes et effets** | pas encore | oui |
-
-Vous avez des rubans ou des prises Lepro, ou vous tenez aux scènes de l'app ?
-Une intégration cloud comme [Lepro Cloud](https://github.com/Wheemer/lepro-cloud)
-ou [Lepro LED](https://github.com/Sanji78/lepro_led) est aujourd'hui un
-meilleur choix.
+|:--|:--|:--|
+| **Sans compte Lepro** | ✅ | ❌ e-mail et mot de passe |
+| **Sans l'app Lepro** | ✅ même pour une ampoule neuve | ❌ nécessaire à la configuration |
+| **Les commandes restent chez vous** | ✅ Bluetooth direct | ❌ par les serveurs de Lepro |
+| **Marche sans internet** | ✅ | ❌ |
+| **Aucun service externe pour vous suivre** | ✅ il n'y a pas de serveur | ❔ dépend du service cloud |
+| **Scènes et effets** | 🔜 [aidez-nous](#votre-appareil-nest-pas-dans-la-liste-) | ✅ |
+| **Rubans, lampes, prises** | 🔜 [demandez le vôtre](#votre-appareil-nest-pas-dans-la-liste-) | ✅ |
 
 ## Home Assistant
+
+<p align="center"><img src="https://raw.githubusercontent.com/deca1111/open-lepro-lights/main/docs/images/home-assistant.png" width="640" alt="Une ampoule Lepro dans Home Assistant : luminosité, roue des couleurs et température de blanc"></p>
 
 Allumage, luminosité, blanc chaud à froid et couleurs. Home Assistant trouve
 l'ampoule tout seul, vous n'avez qu'à valider.
@@ -168,10 +167,24 @@ ordinateur : branchez la carte, cliquez sur Install, c'est fini.
 
 ## Compatibilité
 
-| Ampoule | Firmware | État |
-|---|---|---|
-| Lepro B1 | 2.0.23 | ✅ fonctionne |
-| Autres ampoules Lepro pilotées en Bluetooth par l'app Lepro | ? | probablement, [dites-le-nous](https://github.com/deca1111/open-lepro-lights/issues) |
+| Appareil | Firmware | État |
+|:--|:--|:--|
+| Ampoule **Lepro B1** | 2.0.23 | ✅ testée |
+| Autres ampoules Bluetooth de l'app Lepro | | 🟡 marchent peut-être déjà : essayez et dites-le-nous |
+| Rubans et lampes Bluetooth de l'app Lepro | | 🔜 sur demande |
+
+### Votre appareil n'est pas dans la liste ?
+
+**Dites-le-nous, et aidez à l'ajouter.** Le projet est ouvert à tous :
+
+- **[Demandez votre appareil](https://github.com/deca1111/open-lepro-lights/issues/new?template=new-device.yml)** : un court formulaire, sans connaissance
+  technique (vous pouvez répondre en français). Quelques essais sur votre
+  appareil sont souvent ce qui manque.
+- **[Proposez une pull request](https://github.com/deca1111/open-lepro-lights/pulls)** : le [protocole est documenté](https://github.com/deca1111/open-lepro-lights/blob/main/docs/PROTOCOL.md),
+  et les nouveaux appareils, effets et traductions sont les bienvenus.
+
+Seuls les appareils qui ont du Bluetooth peuvent marcher ainsi. Un appareil qui
+n'a que du Wi-Fi demande une autre méthode.
 
 L'ampoule doit être à portée Bluetooth : dans la même pièce ou la pièce
 voisine. Elle n'accepte qu'une connexion à la fois : fermez l'app Lepro si vous

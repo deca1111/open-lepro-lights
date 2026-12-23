@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/deca1111/open-lepro-lights/main/docs/images/banner.png" alt="Open Lepro Lights. Your bulbs answer to your home, not to a cloud." width="100%">
+<img src="https://raw.githubusercontent.com/deca1111/open-lepro-lights/main/docs/images/banner.png" alt="Open Lepro Lights. Take back your lights. No cloud, no account, no app." width="100%">
 
 [![Release](https://img.shields.io/github/v/release/deca1111/open-lepro-lights?style=flat-square&label=release&color=0b6fa8)](https://github.com/deca1111/open-lepro-lights/releases/latest)
 [![Home Assistant 2025.3+](https://img.shields.io/badge/Home%20Assistant-2025.3%2B-18bcf2?style=flat-square&logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
@@ -16,12 +16,14 @@
 **Control Lepro smart bulbs over Bluetooth, from your own home. No cloud, no
 account, no Lepro app.**
 
-| | [Home Assistant integration](#home-assistant) | [ESP32 bridge](#esp32-bridge) |
-|---|---|---|
-| **For you if** | you use Home Assistant | you don't, and want a simple web page |
+## Two ways to use it
+
+| | 🏠 [**Home Assistant**](#home-assistant) | 🔌 [**ESP32 bridge**](#esp32-bridge) |
+|:--|:--|:--|
+| **For you if** | you use Home Assistant | you want a simple web page |
 | **You need** | Bluetooth in Home Assistant | a $3 ESP32-C3 board |
-| **You get** | your bulbs in dashboards, automations and voice assistants | `http://lepro.local` on every phone and computer |
-| **Start** | [Install the integration](#home-assistant) | [Install from your browser](https://deca1111.github.io/open-lepro-lights/) |
+| **You get** | dashboards, automations, voice | `http://lepro.local` on any device |
+| | [**Install the integration →**](#home-assistant) | [**Install from your browser →**](https://deca1111.github.io/open-lepro-lights/) |
 
 ## Why local
 
@@ -31,20 +33,18 @@ Other Lepro integrations for Home Assistant sign in to your Lepro account and
 send every command through Lepro's servers. This one talks to the bulb directly.
 
 | | Open Lepro Lights | Cloud integrations |
-|---|---|---|
-| **Lepro account** | not needed | e-mail and password |
-| **Lepro app** | never needed, even for a new bulb | needed to set up the devices |
-| **Your commands** | stay between Home Assistant and the bulb | go through Lepro's servers |
-| **Internet down** | keeps working | stops working |
-| **Usage tracking** | none: there is no server | up to the cloud service |
-| **Devices** | Bluetooth bulbs, tested on the B1 | many: bulbs, strips, lamps, plugs |
-| **Scenes and effects** | not yet | yes |
-
-Got Lepro strips or plugs, or want the app's scenes? A cloud integration such
-as [Lepro Cloud](https://github.com/Wheemer/lepro-cloud) or
-[Lepro LED](https://github.com/Sanji78/lepro_led) is the better choice today.
+|:--|:--|:--|
+| **No Lepro account** | ✅ | ❌ e-mail and password |
+| **No Lepro app** | ✅ even for a new bulb | ❌ needed for setup |
+| **Commands stay at home** | ✅ direct Bluetooth | ❌ through Lepro's servers |
+| **Works without internet** | ✅ | ❌ |
+| **No outside service to track you** | ✅ there is no server | ❔ up to the cloud service |
+| **Scenes and effects** | 🔜 [help us](#your-device-is-not-listed) | ✅ |
+| **Strips, lamps, plugs** | 🔜 [ask for yours](#your-device-is-not-listed) | ✅ |
 
 ## Home Assistant
+
+<p align="center"><img src="https://raw.githubusercontent.com/deca1111/open-lepro-lights/main/docs/images/home-assistant.png" width="640" alt="A Lepro bulb in Home Assistant: brightness, colour wheel and white temperature"></p>
 
 On/off, brightness, warm to cool white, and colours. Home Assistant finds the
 bulb by itself; you only confirm.
@@ -156,10 +156,23 @@ plug in the board, press Install, done.
 
 ## Compatibility
 
-| Bulb | Firmware | Status |
-|---|---|---|
-| Lepro B1 | 2.0.23 | ✅ works |
-| Other Lepro bulbs that use the Lepro app over Bluetooth | ? | probably, [please report](https://github.com/deca1111/open-lepro-lights/issues) |
+| Device | Firmware | Status |
+|:--|:--|:--|
+| **Lepro B1** bulb | 2.0.23 | ✅ tested |
+| Other Bluetooth bulbs for the Lepro app | | 🟡 may already work: try it and tell us |
+| Bluetooth strips and lamps for the Lepro app | | 🔜 on request |
+
+### Your device is not listed?
+
+**Tell us, and help add it.** The project is open to everyone:
+
+- **[Request your device](https://github.com/deca1111/open-lepro-lights/issues/new?template=new-device.yml)**: a short form, no technical knowledge needed.
+  A few tests on your device are often what is missing.
+- **[Send a pull request](https://github.com/deca1111/open-lepro-lights/pulls)**: the [protocol is documented](https://github.com/deca1111/open-lepro-lights/blob/main/docs/PROTOCOL.md),
+  and new devices, effects and translations are all welcome.
+
+Only devices with Bluetooth can work this way. A device that only has Wi-Fi
+needs another method.
 
 The bulb must be within Bluetooth range: the same room or the next one. It
 accepts one connection at a time, so close the Lepro app if you still use it.
