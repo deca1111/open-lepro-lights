@@ -4,14 +4,24 @@ from __future__ import annotations
 
 from collections.abc import Callable, Generator
 from dataclasses import replace
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 from bleak.exc import BleakError
 from lepro_ble import LeproCommandError, LeproConnectionError, LeproState
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
-from custom_components.lepro_ble.const import DOMAIN, MAX_KELVIN, MIN_KELVIN
+from custom_components.lepro_ble.const import (
+    DOMAIN,
+    MAX_KELVIN,
+    MIN_KELVIN,
+    UNREACHABLE_UPDATE_INTERVAL,
+    UPDATE_INTERVAL,
+)
 from custom_components.lepro_ble.light import (
     dev_to_ha_brightness,
     dev_to_kelvin,
@@ -41,7 +51,12 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
+from homeassistant.util import dt as dt_util
 
 from tests.conftest import fire_unavailable_check, inject_bluetooth_service_info
 
@@ -297,28 +312,51 @@ async def test_busy_bulb(
     mock_device: MagicMock,
     error: Exception,
 ) -> None:
-    """Review focus 1: readable error, entity available, previous state."""
-    before = hass.states.get(ENTITY_ID)
+    """Something else holds the bulb: say why, show unavailable, then recover."""
+    issues = ir.async_get(hass)
+    issue_id = f"unreachable_{ADDRESS}"
+    poll = mock_device.update.side_effect
+    mock_device.update.side_effect = error
     mock_device.set_white.side_effect = error
 
-    with pytest.raises(HomeAssistantError, match="busy"):
+    with pytest.raises(HomeAssistantError, match="only one connection at a time"):
         await _call(hass, SERVICE_TURN_ON, **{ATTR_COLOR_TEMP_KELVIN: 4600})
+    await hass.async_block_till_done(wait_background_tasks=True)
 
-    after = hass.states.get(ENTITY_ID)
-    assert after.state != STATE_UNAVAILABLE
-    assert after.state == before.state
-    assert after.attributes == before.attributes
+    assert hass.states.get(ENTITY_ID).state == STATE_UNAVAILABLE
+    issue = issues.async_get_issue(DOMAIN, issue_id)
+    assert issue.translation_key == "unreachable"
+    assert issue.translation_placeholders == {"name": "LP"}
+    coordinator = entry.runtime_data.coordinator
+    assert coordinator.update_interval == UNREACHABLE_UPDATE_INTERVAL
+
+    # Advertising is not enough: the bulb must answer.
+    inject_bluetooth_service_info(hass, LEPRO_SERVICE_INFO)
+    await hass.async_block_till_done()
+    assert hass.states.get(ENTITY_ID).state == STATE_UNAVAILABLE
+
+    # The app is closed: the next try works by itself.
+    mock_device.update.side_effect = poll
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=45))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(ENTITY_ID).state == STATE_ON
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+    assert coordinator.update_interval == UPDATE_INTERVAL
 
 
-async def test_busy_bulb_turn_off(
+async def test_removing_an_unreachable_bulb_clears_the_issue(
     hass: HomeAssistant, entry: MockConfigEntry, mock_device: MagicMock
 ) -> None:
+    mock_device.update.side_effect = LeproConnectionError("busy")
     mock_device.turn_off.side_effect = LeproConnectionError("busy")
-
     with pytest.raises(HomeAssistantError):
         await _call(hass, SERVICE_TURN_OFF)
+    issues = ir.async_get(hass)
+    assert issues.async_get_issue(DOMAIN, f"unreachable_{ADDRESS}")
 
-    assert hass.states.get(ENTITY_ID).state == STATE_ON
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert issues.async_get_issue(DOMAIN, f"unreachable_{ADDRESS}") is None
 
 
 async def test_unavailable_follows_advertisements(
@@ -340,14 +378,14 @@ async def test_unavailable_follows_advertisements(
 async def test_refused_command_has_its_own_message(
     hass: HomeAssistant, entry: MockConfigEntry, mock_device: MagicMock
 ) -> None:
-    """The bulb answered and refused: not "busy or out of range"."""
+    """The bulb answered and refused: it is reachable."""
     mock_device.set_white.side_effect = LeproCommandError("rejected (status 3)")
 
     with pytest.raises(HomeAssistantError, match="refused") as exc:
         await _call(hass, SERVICE_TURN_ON, **{ATTR_COLOR_TEMP_KELVIN: 4600})
 
-    assert "busy" not in str(exc.value)
-    assert "out of range" not in str(exc.value)
+    assert "one connection" not in str(exc.value)
+    assert hass.states.get(ENTITY_ID).state == STATE_ON
 
 
 async def test_failed_first_poll_shows_unknown_not_off(

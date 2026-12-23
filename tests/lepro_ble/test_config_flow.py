@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Generator
 import json
 from pathlib import Path
@@ -111,7 +110,7 @@ async def test_discovery_add(hass: HomeAssistant, mock_device: MagicMock) -> Non
     result = await _start_discovery(hass)
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "bluetooth_confirm"
-    assert result["menu_options"] == ["identify", "add", "take_over"]
+    assert result["menu_options"] == ["identify", "add"]
     assert result["description_placeholders"]["address"] == ADDRESS
     assert not hass.config_entries.async_entries(DOMAIN)
 
@@ -426,84 +425,18 @@ async def _choose(hass: HomeAssistant, result, step: str):
     )
 
 
-async def _take_over(hass: HomeAssistant, result, device: MagicMock, error=None):
-    """Confirm, wait behind the progress screen, return the last step."""
-    restarted = asyncio.Event()
-
-    async def rebond() -> None:
-        await restarted.wait()
-        if error:
-            raise error
-
-    device.rebond.side_effect = rebond
-    result = await _choose(hass, result, "take_over_confirm")
-    assert result["type"] is FlowResultType.SHOW_PROGRESS
-    assert result["progress_action"] == "take_over"
-    restarted.set()
-    await asyncio.sleep(0)
-    return await hass.config_entries.flow.async_configure(result["flow_id"])
-
-
-async def test_take_over_blinks_and_warns_first(
-    hass: HomeAssistant, mock_device: MagicMock, known_ble_device: None
-) -> None:
-    """A bulb set up elsewhere is only unpaired after the warning."""
-    result = await _choose(hass, await _start_discovery(hass), "take_over")
-    assert result["type"] is FlowResultType.MENU
-    assert result["step_id"] == "take_over"
-    mock_device.identify.assert_awaited_once()
-    mock_device.rebond.assert_not_called()
-
-    result = await _take_over(hass, result, mock_device)
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"] == {CONF_ADDRESS: ADDRESS, CONF_SET_UP_HERE: True}
-    names = [c[0] for c in mock_device.mock_calls]
-    assert names == ["identify", "stop", "rebond", "stop"]
-
-
-async def test_take_over_can_be_refused(
-    hass: HomeAssistant, mock_device: MagicMock, known_ble_device: None
-) -> None:
-    """Back to the menu: the bulb is left as it was."""
-    result = await _choose(hass, await _start_discovery(hass), "take_over")
-    result = await _choose(hass, result, "bluetooth_confirm")
-    assert result["step_id"] == "bluetooth_confirm"
-    mock_device.rebond.assert_not_called()
-
-
-async def test_take_over_needs_the_blink(
-    hass: HomeAssistant, mock_device: MagicMock, known_ble_device: None
-) -> None:
-    """Not recognised by its blink: the warning screen is not reached."""
-    mock_device.identify.side_effect = LeproConnectionError("boom")
-    result = await _choose(hass, await _start_discovery(hass), "take_over")
-    assert result["step_id"] == "identify_failed"
-
-
-async def test_take_over_failure(
-    hass: HomeAssistant, mock_device: MagicMock, known_ble_device: None
-) -> None:
-    """Nothing is added, and the user is told."""
-    result = await _choose(hass, await _start_discovery(hass), "take_over")
-    result = await _take_over(hass, result, mock_device, LeproConnectionError("boom"))
-    assert result["step_id"] == "setup_failed"
-    assert not hass.config_entries.async_entries(DOMAIN)
-    mock_device.stop.assert_awaited()
-
-
 @pytest.mark.parametrize("lang", ["strings", "translations/en", "translations/fr"])
 def test_every_step_has_its_texts(lang: str) -> None:
     """Each screen and each button is translated."""
     base = Path(__file__).parents[2] / "custom_components/lepro_ble"
     config = json.loads((base / f"{lang}.json").read_text("utf-8"))["config"]
     steps = config["step"]
-    assert set(steps["bluetooth_confirm"]["menu_options"]) == {
-        "identify", "add", "take_over",
-    }  # fmt: skip
-    assert set(steps["take_over"]["menu_options"]) == {
-        "take_over_confirm", "take_over", "bluetooth_confirm",
-    }  # fmt: skip
+    assert set(steps["bluetooth_confirm"]["menu_options"]) == {"identify", "add"}
+    # The frontend gives menu titles no placeholders (seen on 2026.12).
+    assert "{" not in steps["bluetooth_confirm"]["title"]
     assert {"user", "new_bulb", "identify_failed", "setup_failed"} <= set(steps)
     assert {"cannot_connect", "setup_rejected"} <= set(config["error"])
-    assert set(config["progress"]) == {"take_over"}
     assert {"no_bluetooth", "no_devices_found"} <= set(config["abort"])
+    texts = json.loads((base / f"{lang}.json").read_text("utf-8"))
+    assert set(texts["exceptions"]) == {"unreachable", "refused"}
+    assert set(texts["issues"]) == {"unreachable"}

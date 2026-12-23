@@ -9,10 +9,16 @@ from lepro_ble import BLEAK_EXCEPTIONS, LeproDevice, LeproError, LeproState
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import UNKNOWN_STATE_UPDATE_INTERVAL, UPDATE_INTERVAL
+from .const import (
+    DOMAIN,
+    ONE_CONNECTION_URL,
+    UNKNOWN_STATE_UPDATE_INTERVAL,
+    UNREACHABLE_UPDATE_INTERVAL,
+    UPDATE_INTERVAL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,12 +34,13 @@ class LeproData:
 
 
 class LeproCoordinator(DataUpdateCoordinator[LeproState]):
-    """Poll the bulb now and then; availability follows its advertisements.
+    """Poll the bulb now and then, and tell whether it can be controlled.
 
-    A failed poll is transient (the bulb takes one connection at a time, and
-    the phone app may hold it): the last state is kept and the bulb stays
-    available. Only Home Assistant's Bluetooth tracking, through
-    `async_set_available`, makes it unavailable, when advertisements stop.
+    A bulb takes one connection at a time, and the phone app may hold it. It
+    is unavailable when its advertisements stop (`async_set_available`), or
+    when a command could not reach it (`async_command_failed`): a repair issue
+    then says why, and the bulb is polled every 30 s until it answers.
+    A failed poll alone is transient: the last state is kept.
     While the state is still unknown (no successful read yet), the bulb is
     polled every minute instead of every 5 minutes.
     """
@@ -52,36 +59,78 @@ class LeproCoordinator(DataUpdateCoordinator[LeproState]):
         )
         self.device = device
         # Setup only runs once the bulb has been seen advertising.
-        self._available = True
+        self._advertising = True
+        # False from a command that could not reach the bulb to its next answer.
+        self._reachable = True
+        self._issue_id = f"unreachable_{device.address}"
         # Firmware version written to the device registry (None: not yet).
         self._sw_version: str | None = None
 
     @property
     def available(self) -> bool:
-        """Whether the bulb is still advertising."""
-        return self._available
+        """Whether the bulb is still advertising, and answers commands."""
+        return self._advertising and self._reachable
 
     @callback
     def async_set_available(self, available: bool) -> None:
-        """Record an availability change and tell the entities."""
-        if available == self._available:
+        """Advertisements stopped or came back: tell the entities."""
+        if available == self._advertising:
             return
-        self._available = available
+        self._advertising = available
         if available:
             # The bulb may have been power cycled: catch up on its state.
-            self.config_entry.async_create_background_task(
-                self.hass,
-                self.async_request_refresh(),
-                f"lepro_ble refresh {self.device.address}",
-            )
+            self._async_refresh_soon()
         _LOGGER.debug(
             "%s: %s", self.device.address, "available" if available else "unavailable"
         )
         self.async_update_listeners()
 
     @callback
+    def _async_refresh_soon(self) -> None:
+        self.config_entry.async_create_background_task(
+            self.hass,
+            self.async_request_refresh(),
+            f"lepro_ble refresh {self.device.address}",
+        )
+
+    @callback
+    def async_command_failed(self) -> None:
+        """A command could not reach the bulb: say so, and keep trying."""
+        if not self._reachable:
+            return
+        self._reachable = False
+        _LOGGER.debug("%s: not reachable", self.device.address)
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            self._issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="unreachable",
+            translation_placeholders={"name": self.config_entry.title},
+            learn_more_url=ONE_CONNECTION_URL,
+        )
+        self.async_update_listeners()
+        self._async_refresh_soon()
+
+    @callback
+    def _async_answered(self) -> None:
+        """The bulb answered: it can be controlled."""
+        if self._reachable:
+            return
+        self._reachable = True
+        _LOGGER.debug("%s: reachable again", self.device.address)
+        self.async_clear_issue()
+
+    @callback
+    def async_clear_issue(self) -> None:
+        """Withdraw the repair issue, if any."""
+        ir.async_delete_issue(self.hass, DOMAIN, self._issue_id)
+
+    @callback
     def async_set_updated_data(self, data: LeproState) -> None:
         """A command or report changed the state (device callback)."""
+        self._async_answered()
         self._async_device_changed()
         super().async_set_updated_data(data)
 
@@ -93,15 +142,20 @@ class LeproCoordinator(DataUpdateCoordinator[LeproState]):
                 "%s: poll failed, keeping the last state: %r", self.device.address, err
             )
             state = self.data if self.data is not None else self.device.state
+        else:
+            self._async_answered()
         self._async_device_changed()
         return state
 
     @callback
     def _async_device_changed(self) -> None:
         """Follow what the device learnt: known state, firmware version."""
-        self.update_interval = (
-            UPDATE_INTERVAL if self.device.state_known else UNKNOWN_STATE_UPDATE_INTERVAL
-        )
+        if not self._reachable:
+            self.update_interval = UNREACHABLE_UPDATE_INTERVAL
+        elif self.device.state_known:
+            self.update_interval = UPDATE_INTERVAL
+        else:
+            self.update_interval = UNKNOWN_STATE_UPDATE_INTERVAL
         version = self.device.firmware_version
         if version is None or version == self._sw_version:
             return

@@ -10,7 +10,7 @@ from .exceptions import (
 from .models import LeproState
 from .protocol import ADVERTISED_NAME, ADVERTISED_SERVICE_UUID, is_set_up
 
-__version__ = "0.3.1"
+__version__ = "0.3.2"
 
 __all__ = [
     "ADVERTISED_NAME",

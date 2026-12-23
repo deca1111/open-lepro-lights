@@ -20,7 +20,7 @@ from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceIn
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import MAX_KELVIN, MIN_KELVIN
+from .const import DOMAIN, MAX_KELVIN, MIN_KELVIN
 from .coordinator import LeproConfigEntry, LeproCoordinator
 
 PARALLEL_UPDATES = 1
@@ -93,7 +93,7 @@ class LeproLight(CoordinatorEntity[LeproCoordinator], LightEntity):
 
     @property
     def available(self) -> bool:
-        """Available while the bulb advertises, whatever the last connection."""
+        """Available while the bulb advertises and answers commands."""
         return self.coordinator.available
 
     @property
@@ -159,16 +159,23 @@ class LeproLight(CoordinatorEntity[LeproCoordinator], LightEntity):
         await self._send(self._device.turn_off())
 
     async def _send(self, command: Awaitable[None]) -> None:
-        """Run a command; a failure is transient, not an unavailable bulb."""
+        """Run a command, and say why it failed."""
         try:
             await command
         except LeproCommandError as err:
             raise HomeAssistantError(
-                f"The Lepro bulb {self._device.address} refused the command ({err})"
+                translation_domain=DOMAIN,
+                translation_key="refused",
+                translation_placeholders={"name": self._name, "error": str(err)},
             ) from err
         except (LeproError, *BLEAK_EXCEPTIONS) as err:
+            self.coordinator.async_command_failed()
             raise HomeAssistantError(
-                f"Could not reach the Lepro bulb {self._device.address}: it may be "
-                "busy (the Lepro app or another controller is connected) or out "
-                f"of range ({err})"
+                translation_domain=DOMAIN,
+                translation_key="unreachable",
+                translation_placeholders={"name": self._name},
             ) from err
+
+    @property
+    def _name(self) -> str:
+        return self.coordinator.config_entry.title

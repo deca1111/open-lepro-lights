@@ -50,7 +50,7 @@ directement à l'ampoule.
 Allumage, luminosité, blanc chaud à froid et couleurs. Home Assistant trouve
 l'ampoule tout seul, vous n'avez qu'à valider.
 
-> **Bêta, nouvelle dans la version 0.3.0.** Testée sur une Lepro B1 avec Home
+> **Bêta.** Testée sur une Lepro B1 avec Home
 > Assistant 2026.2 et 2026.12. [Dites-nous comment ça se passe](https://github.com/deca1111/open-lepro-lights/issues),
 > en bien ou en mal.
 
@@ -98,27 +98,50 @@ charge quand vous l'ajoutez.
 
 - **Ampoule neuve :** vissez-la et allumez-la. Elle devrait déjà clignoter en
   bleu.
-- **Ampoule déjà utilisée avec l'app Lepro :** réinitialisez-la. Éteignez-la,
-  attendez 2 secondes, rallumez-la, et recommencez 3 ou 4 fois jusqu'à ce
-  qu'elle clignote en bleu. Cela la retire de l'app Lepro.
+- **Ampoule déjà utilisée avec l'app Lepro :** pas besoin de la réinitialiser.
+  Elle apparaît telle quelle dans Home Assistant : appuyez sur **Faire
+  clignoter** pour la reconnaître (celle d'un voisin peut apparaître aussi),
+  puis sur **Ajouter**. Ensuite,
+  [supprimez-la de l'app Lepro](#une-seule-connexion-à-la-fois).
+- **Ampoule qui n'apparaît pas :** fermez l'app Lepro. Si cela ne suffit pas,
+  réinitialisez l'ampoule : éteignez-la, attendez 2 secondes, rallumez-la, et
+  recommencez 3 ou 4 fois jusqu'à ce qu'elle clignote en bleu.
 
 Ajoutez vos ampoules une par une, pour savoir laquelle est laquelle.
-
-**Une ampoule qui marche déjà avec l'app Lepro peut aussi se passer de
-réinitialisation.** Dans Home Assistant, appuyez sur **Faire clignoter** pour
-la reconnaître, puis :
-
-- **Ajouter** la garde aussi dans l'app Lepro (un seul des deux peut être
-  connecté à la fois) ;
-- **Désappairer et ajouter** la retire de l'app Lepro, pour Home Assistant
-  seulement. Vérifiez que c'est bien la vôtre : celle d'un voisin peut
-  apparaître aussi.
 
 Si vous réinitialisez une ampoule déjà présente dans Home Assistant ou dans le
 pont, supprimez-la puis ajoutez-la de nouveau.
 
 Au bout de quelques minutes, une ampoule arrête de clignoter et s'allume en
 blanc chaud. Elle attend toujours : ajoutez-la normalement.
+
+### Une seule connexion à la fois
+
+**Une ampoule n'accepte qu'une connexion Bluetooth à la fois.** Cela vient de
+l'ampoule, pas de Home Assistant ni de ce projet. Celui qui est connecté a
+l'ampoule, les autres doivent attendre.
+
+**Donc, quand l'app Lepro est ouverte, elle peut garder l'ampoule pour elle.**
+Home Assistant ne peut alors plus la joindre. La lumière devient
+**indisponible** quand vous essayez de l'utiliser, et **Paramètres →
+Réparations** vous explique pourquoi. Rien n'est cassé.
+
+- **Pour la récupérer :** fermez complètement l'app Lepro. Home Assistant
+  réessaie environ toutes les 30 secondes, et la lumière revient toute seule.
+- **Pour être tranquille :** supprimez l'ampoule de l'app Lepro. Sinon, l'app la
+  reprend chaque fois que vous l'ouvrez, même pour un autre appareil. Coupez
+  d'abord le Bluetooth du téléphone : l'app pourrait réinitialiser l'ampoule en
+  la supprimant. Si elle clignote en bleu ensuite, supprimez-la dans Home
+  Assistant et ajoutez-la de nouveau.
+
+**L'app est fermée et la lumière reste indisponible ?** L'ampoule est alors
+éteinte, hors de portée Bluetooth, ou utilisée par autre chose, comme le pont
+ESP32. N'utilisez pas le pont et Home Assistant sur la même ampoule.
+
+**Pourquoi l'app peut-elle reprendre l'ampoule ?** Les ampoules n'ont pas de
+propriétaire. En configurer une ne la réserve ni à une app, ni à Home
+Assistant : tout ce qui est à portée Bluetooth peut s'y connecter quand la place
+est libre.
 
 ### Retirer une ampoule
 
@@ -141,9 +164,7 @@ affichée comme inconnue et relue chaque minute. La bibliothèque utilisée est
 publiée sous le nom
 [`lepro-ble`](https://github.com/deca1111/open-lepro-lights/blob/main/python/README.md) et s'installe automatiquement.
 
-**N'utilisez pas le pont ESP32 et Home Assistant sur la même ampoule :** une
-ampoule n'accepte qu'une connexion Bluetooth à la fois. Fermer l'app Lepro
-aide aussi. Apple Maison devrait ensuite fonctionner via le pont HomeKit de
+Apple Maison devrait fonctionner via le pont HomeKit de
 Home Assistant (pas encore testé).
 
 ## Pont ESP32
@@ -187,11 +208,13 @@ Seuls les appareils qui ont du Bluetooth peuvent marcher ainsi. Un appareil qui
 n'a que du Wi-Fi demande une autre méthode.
 
 L'ampoule doit être à portée Bluetooth : dans la même pièce ou la pièce
-voisine. Elle n'accepte qu'une connexion à la fois : fermez l'app Lepro si vous
-l'utilisez encore.
+voisine.
 
 ## Dépannage
 
+- **Une lumière est indisponible, ou ne répond pas.** Fermez l'app Lepro sur
+  tous les téléphones : une ampoule n'accepte
+  qu'[une seule connexion à la fois](#une-seule-connexion-à-la-fois).
 - **Home Assistant ne trouve pas une ampoule, ou son état reste inconnu.**
   Fermez l'app Lepro sur tous les téléphones, vérifiez que l'ampoule est à
   portée, puis réinitialisez-la jusqu'à ce qu'elle clignote en bleu et
