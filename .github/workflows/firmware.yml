@@ -4,8 +4,12 @@ name: Firmware
 # flashed at offset 0 (bootloader + partition table + boot_app0 + app).
 #
 # - every push / pull request on firmware/: build only, image kept as an artifact;
-# - a tag v*: also publishes a GitHub Release with the image, then starts a
-#   manual run that deploys the browser installer (docs/install/) to Pages;
+# - a tag v*: build checks that every version number equals the tag before
+#   anything is published, then publishes the lepro-ble library to PyPI (job
+#   pypi), and only then the GitHub Release with the image (job release), so
+#   HACS never sees a release whose library is not on PyPI. The release job
+#   then starts a manual run that deploys the browser installer
+#   (docs/install/) to Pages;
 # - manual run: build, and deploy the installer page if asked. The page always
 #   serves the image of the latest release, never an unreleased build.
 
@@ -48,6 +52,12 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      # On a tag, refuse early: nothing is published if the firmware, the
+      # library and the integration do not all carry the tag's version.
+      - name: Check the versions against the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python .github/scripts/check_versions.py
 
       - name: Cache PlatformIO
         uses: actions/cache@v6
@@ -105,8 +115,10 @@ jobs:
           if-no-files-found: error
 
   release:
+    # After pypi: the release is what HACS installs, and the integration
+    # pins lepro-ble==X.Y.Z, which must already be on PyPI.
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, pypi]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -181,3 +193,38 @@ jobs:
 
       - id: deploy
         uses: actions/deploy-pages@v5
+
+  pypi:
+    # Publishes lepro-ble with PyPI trusted publishing (no token stored here),
+    # before the GitHub Release (job release needs this one).
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      # PyPI versions are immutable: refuse a tag that disagrees with the
+      # versions in the repository, and never publish an untested library.
+      - name: Check the versions against the tag
+        run: python .github/scripts/check_versions.py
+
+      - name: Test the library
+        run: |
+          pip install -e "python[test]"
+          pytest python/tests -q
+
+      - name: Build the library
+        run: |
+          pip install build
+          python -m build python
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python/dist

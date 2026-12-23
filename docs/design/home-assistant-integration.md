@@ -49,9 +49,14 @@ Home Assistant community).
 ## Anti-goals (failure even if it "works")
 
 - **Never change the bulb's own setup.**
-  - Never send the bond (`0x1002`) or unbind (`0x1004`) commands.
+  - Unbond (`0x1004`) only a bulb that this integration set up, when the user
+    deletes it, or one that the user takes over, after it has blinked and a
+    warning was confirmed. *Added on 2026-12-22 at the author's request.*
+  - Bond (`0x1002`) only a new or reset bulb, and only when the user adds it.
+    *Revised on 2026-12-22: hardware tests showed that such a bulb does not
+    work until it is bonded, and nobody should need the Lepro app for that.*
   - Never touch Wi-Fi or OTA.
-  - The bulb must keep working with the Lepro app afterwards.
+  - A bulb already set up in the Lepro app must keep working with it.
 - **Never hold BLE connections forever.** ESPHome proxies have only about
   3 active connection slots each. An integration that pins them starves
   every other Bluetooth device in the house.
@@ -66,10 +71,9 @@ Home Assistant community).
   C++ firmware (`firmware/lib/LeproBLE/`), which is the reference
   implementation, and the test vector in `PROTOCOL.md` must pass in Python
   too.
-- **Advertising:** the bulb advertises the local name `LP`. It is not known
-  whether it also advertises the service UUID
-  `1e2aa501-7292-4263-a8f1-be907f039a1f`. Check this with a scan before
-  writing the discovery matcher. `LP` alone is a weak matcher.
+- **Advertising:** the bulb advertises the local name `LP`, the service UUID
+  `0000a501-0000-1000-8000-00805f9b34fb` (not its GATT service) and whether it
+  is set up. The discovery matcher uses the name and the UUID.
 - **No push updates:** the bulb does not send state reports by itself. State
   can be read with `0x1102` (query) → `0x1103` (report). Changes made from
   the Lepro app or a wall switch are only seen by polling.
@@ -139,8 +143,8 @@ to open source and HACS needs no review.
   - All get the B1 feature set: colour temperature 2700–6500 K and colour.
   - The README says only the B1 (firmware 2.0.23) is tested, and that other
     models may work and should be reported.
-  - Record the `0x1001` device information (at least the firmware version,
-    its last 3 bytes) in the device registry and in diagnostics. Reports
+  - Record the `0x1001` device information (at least the firmware
+    version, see `PROTOCOL.md`) in the device registry and in diagnostics. Reports
     from other models then tell us what they are.
   - No model gating in v1: we do not know the other models yet, and
     gating would block exactly the reports we want.

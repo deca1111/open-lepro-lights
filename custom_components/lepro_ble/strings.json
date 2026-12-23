@@ -1,0 +1,57 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Add a Lepro bulb",
+        "description": "Choose the bulb to add. Bulbs already added are not listed. The letters and digits after the name are the end of the bulb's Bluetooth address: they tell several bulbs apart, and you can rename the bulb later.\n\nBulb missing? If it is already in Home Assistant, delete it there first. Then reset it: switch it off and on 3 or 4 times, waiting 2 seconds each time, until it blinks blue, and start again.",
+        "data": {
+          "address": "Bulb"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "{name}",
+        "description": "Bulb {name} ({address}).\n\nNot sure which bulb this is? Blink it first.\n\n**Add** keeps it in the Lepro app too, if it is there. **Unpair and add** removes it from there: only Home Assistant will control it.",
+        "menu_options": {
+          "identify": "Blink",
+          "add": "Add",
+          "take_over": "Unpair and add"
+        }
+      },
+      "identify_failed": {
+        "title": "{name}",
+        "description": "The bulb {name} ({address}) did not answer. Check that it is powered and within range, then continue."
+      },
+      "new_bulb": {
+        "title": "{name}",
+        "description": "{name} ({address}) is a new or reset bulb: it blinks blue, or lights up warm white if it has been waiting for a few minutes.\n\nSubmit to set it up and add it to Home Assistant. The Lepro app is not needed."
+      },
+      "setup_failed": {
+        "title": "{name}",
+        "description": "The bulb {name} ({address}) could not be set up. Check that it is within range, then continue. If it no longer blinks blue, it is ready and you only have to add it."
+      },
+      "take_over": {
+        "title": "{name}",
+        "description": "⚠️ **Is {name} ({address}) really yours?** It has just blinked 3 times. A neighbour's bulb can show up here too.\n\nIf you continue, the Lepro app, or whatever controls this bulb now, will lose it.",
+        "menu_options": {
+          "take_over_confirm": "Yes, it is mine: unpair and add",
+          "take_over": "Blink again",
+          "bluetooth_confirm": "Back"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the bulb. Check that it is powered and within range.",
+      "setup_rejected": "The bulb refused to be set up. Reset it until it blinks blue, then try again."
+    },
+    "abort": {
+      "already_configured": "This bulb is already added.",
+      "already_in_progress": "This bulb is already being added.",
+      "no_devices_found": "No new Lepro bulb found nearby. Close the Lepro app. If the bulb is already in Home Assistant, delete it there first. Then reset it: switch it off and on 3 or 4 times, waiting 2 seconds each time, until it blinks blue, and try again.",
+      "no_bluetooth": "Home Assistant has no working Bluetooth, so it cannot see any bulb. Plug a Bluetooth adapter into the machine running Home Assistant, or set up an ESPHome Bluetooth proxy near the bulbs. Check that Bluetooth is listed in Settings > Devices & services, then try again."
+    },
+    "progress": {
+      "take_over": "Unpairing {name} and setting it up for Home Assistant. This takes about 20 seconds: leave the bulb switched on."
+    }
+  }
+}

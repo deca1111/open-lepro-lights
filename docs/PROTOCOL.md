@@ -20,6 +20,18 @@ repository. Points that are still guesses are marked as such.
 - Once the session is open, the bulb is driven with small JSON documents
   ("data points"), like `{"d1":1}` to switch it on.
 
+## Advertising
+
+| Field | Value on a B1 |
+|---|---|
+| Local name | `LP` |
+| Service UUID | `0xA501` (`0000a501-0000-1000-8000-00805f9b34fb`), **not** the GATT service below |
+| Manufacturer data, company `0x504C` | `20 02 01` + MAC address (6 bytes) + `00 00 00 35` |
+
+The first byte of the manufacturer data tells whether the bulb is set up:
+`20` on a new or reset bulb (blinking blue), `A0` once it is bonded. This was
+seen on one bulb only; the other bytes are not understood.
+
 ## GATT
 
 | Role | UUID |
@@ -39,7 +51,7 @@ All integers are big-endian.
 offset  size  field
 0       2     CRC-16/ARC of bytes 2..end
 2       1     magic, always 0x5A
-3       1     flags, 0x50 for a single-frame message
+3       1     flags, 0x50 for a single-frame message (see Fragments)
 4       2     sequence number (incremented by the sender for each frame)
 6       2     command
 8       2     payload length
@@ -49,6 +61,21 @@ offset  size  field
 CRC-16/ARC: polynomial 0x8005 reflected (0xA001), initial value 0, no final
 XOR. Notifications may split a frame across several packets, or carry more
 than one frame: reassemble using the length field.
+
+### Fragments
+
+When the handshake announces a small MTU, the bulb splits its longer replies.
+Each fragment is a frame with its own header and CRC:
+
+| Flags | Fragment | Bytes 6-7 |
+|---|---|---|
+| `0x51` | first | total payload length, **instead of the command** |
+| `0x52` | middle | command |
+| `0x53` | last | command |
+
+Bytes 8-9 hold the length of the fragment, and the sequence number goes up by
+one with each fragment. Join the payloads, then decrypt. With an announced MTU
+of 23, the 80-byte reply `0x1001` comes as 8 fragments of 10 bytes.
 
 ## Encryption
 
@@ -85,13 +112,33 @@ messages).
    The bulb has no clock, so it takes the time from here. Any plausible time
    works.
 4. The bulb answers **0x1001**, encrypted with the **session key** and
-   `IV_DATA` (80 bytes of device information; the last three bytes are the
-   firmware version, e.g. `02 00 17` = 2.0.23).
+   `IV_DATA` (72 bytes of device information on a B1). It ends with the
+   firmware version and three more bytes of unknown meaning:
+   `02 00 17 01 00 00` = 2.0.23.
 5. From now on, everything in both directions uses the session key and
    `IV_DATA`.
 
-The official app also sends a "bond" command (0x1002), but it is not needed
-to control the bulb.
+## Setting up a new bulb
+
+A new or reset bulb blinks blue. In that state it opens sessions, but it does
+not answer queries (`0x1102`) and may refuse commands (`0x1101` with status 1).
+
+Send the **bond** command `0x1002` once, in a normal session. The bulb answers
+`0x1003` with status 0, stops blinking, and works normally from then on. It
+remembers this, and no other step of the official app is needed.
+
+Only bond a bulb whose advertisement says it is not set up, and only when its
+owner asks for it: neighbours' new bulbs are visible too.
+
+To reset a bulb, switch it off and on 3 or 4 times, waiting 2 seconds each
+time, until it blinks blue. The **unbond** command `0x1004` does the same over
+Bluetooth: same payload as bond, answered by `0x1005` with status 0. The bulb
+forgets its setup, colour and brightness, and advertises `20` again. About
+10 seconds later it restarts, which cuts any connection: wait 15 seconds before
+bonding it again.
+
+A new bulb stops blinking after a few minutes and lights up warm white. It still
+advertises `20` and can still be bonded.
 
 ## Commands
 
@@ -99,12 +146,15 @@ to control the bulb.
 |---|---|---|
 | `0x1000` | → bulb | handshake, see above |
 | `0x1001` | ← bulb | device information |
-| `0x1002` | → bulb | bond: u32 `5A5AA5A5`, u32 0 (optional) |
-| `0x1003` | ← bulb | bond reply: u32 status |
+| `0x1002` | → bulb | bond: u32 `5A5AA5A5`, u32 0 (new bulb only) |
+| `0x1003` | ← bulb | bond reply: u32 status (7 = already bonded) |
+| `0x1004` | → bulb | unbond: same payload as `0x1002` |
+| `0x1005` | ← bulb | unbond reply: u32 status |
 | `0x1100` | → bulb | set data points: JSON object, **NUL-terminated** |
 | `0x1101` | ← bulb | acknowledgement: u32 status, 0 = OK |
 | `0x1102` | → bulb | query data points: JSON array of keys, NUL-terminated |
 | `0x1103` | ← bulb | data point report: JSON object |
+| `0xAAAA` | ← bulb | error: u32 status (4 was seen for a query without the final NUL) |
 | `0x2000` | ← bulb | internal debug log (text), can be ignored |
 
 The bulb does not send `0x1103` reports by itself after a change: query

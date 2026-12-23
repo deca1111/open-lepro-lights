@@ -2,3 +2,9 @@
 .vscode/
 # Personal Wi-Fi credentials (see firmware/src/wifi_secrets.example.h)
 wifi_secrets.h
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+dist/
+build/
