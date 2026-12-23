@@ -49,7 +49,7 @@ send every command through Lepro's servers. This one talks to the bulb directly.
 On/off, brightness, warm to cool white, and colours. Home Assistant finds the
 bulb by itself; you only confirm.
 
-> **Beta, new in 0.3.0.** Tested on a Lepro B1 with Home Assistant 2026.2 and
+> **Beta.** Tested on a Lepro B1 with Home Assistant 2026.2 and
 > 2026.12. [Tell us how it goes](https://github.com/deca1111/open-lepro-lights/issues), good or bad.
 
 **You need** Home Assistant 2025.3 or newer with Bluetooth: a local adapter, or
@@ -92,24 +92,46 @@ set up, and Home Assistant (or the ESP32 bridge) does it when you add the
 bulb.
 
 - **New bulb:** screw it in and switch it on. It should already blink blue.
-- **Bulb already used with the Lepro app:** reset it. Switch it off, wait
-  2 seconds, switch it on again, and repeat 3 or 4 times until it blinks
-  blue. This removes it from the Lepro app.
+- **Bulb already used with the Lepro app:** no reset needed. It shows up in Home
+  Assistant as it is: press **Blink** to recognise it (a neighbour's bulb can
+  show up too), then **Add**. Then
+  [delete it from the Lepro app](#one-connection-at-a-time).
+- **Bulb that does not show up:** close the Lepro app. If that is not enough,
+  reset the bulb: switch it off, wait 2 seconds, switch it on again, and repeat
+  3 or 4 times until it blinks blue.
 
 Add several bulbs one at a time, to know which one is which.
-
-**No need to reset a bulb that already works with the Lepro app**, either. In
-Home Assistant, press **Blink** to recognise it, then:
-
-- **Add** keeps it in the Lepro app too (only one can be connected at a time);
-- **Unpair and add** removes it from the Lepro app, for Home Assistant only.
-  Check that it is your bulb: a neighbour's can show up too.
 
 If you reset a bulb that is already in Home Assistant or in the bridge, remove
 it there and add it again.
 
 After a few minutes, a bulb stops blinking and lights up warm white. It is still
 waiting: add it as usual.
+
+### One connection at a time
+
+**A bulb accepts only one Bluetooth connection at a time.** It comes from the
+bulb, not from Home Assistant or from this project. Whoever is connected has the
+bulb, and the others have to wait.
+
+**So while the Lepro app is open, it can hold the bulb.** Home Assistant then
+cannot reach it. The light shows as **unavailable** when you try to use it, and
+**Settings → Repairs** tells you why. Nothing is broken.
+
+- **To get it back:** close the Lepro app completely. Home Assistant tries again
+  about every 30 seconds, and the light comes back by itself.
+- **For good:** delete the bulb from the Lepro app. Otherwise the app takes it
+  back each time you open it, even for another device. Turn off the phone's
+  Bluetooth first: the app may reset a bulb that it deletes. If yours blinks
+  blue afterwards, delete it in Home Assistant and add it again.
+
+**The app is closed and the light is still unavailable?** Then the bulb is
+switched off, out of Bluetooth range, or used by something else, such as the
+ESP32 bridge. Do not use the bridge and Home Assistant on the same bulb.
+
+**Why can the app take the bulb back?** Bulbs have no owner. Setting one up does
+not reserve it for an app or for Home Assistant: any controller within Bluetooth
+range can connect when the place is free.
 
 ### Remove a bulb
 
@@ -130,9 +152,7 @@ been read once, the light shows as unknown and is read every minute. The
 library it uses is
 published as [`lepro-ble`](https://github.com/deca1111/open-lepro-lights/blob/main/python/README.md) and installed automatically.
 
-**Do not use the ESP32 bridge and Home Assistant on the same bulb:** a bulb
-accepts one Bluetooth connection at a time. Closing the Lepro app helps too.
-Apple Home should then work through Home Assistant's HomeKit Bridge (not
+Apple Home should work through Home Assistant's HomeKit Bridge (not
 tested yet).
 
 ## ESP32 bridge
@@ -174,11 +194,12 @@ plug in the board, press Install, done.
 Only devices with Bluetooth can work this way. A device that only has Wi-Fi
 needs another method.
 
-The bulb must be within Bluetooth range: the same room or the next one. It
-accepts one connection at a time, so close the Lepro app if you still use it.
+The bulb must be within Bluetooth range: the same room or the next one.
 
 ## Troubleshooting
 
+- **A light is unavailable, or does not respond.** Close the Lepro app on every
+  phone: a bulb accepts only [one connection at a time](#one-connection-at-a-time).
 - **Home Assistant does not find a bulb, or its state stays unknown.** Close
   the Lepro app on every phone, check that the bulb is in range, then reset
   it until it blinks blue and add it (again): see

@@ -10,12 +10,11 @@
         }
       },
       "bluetooth_confirm": {
-        "title": "{name}",
-        "description": "Ampoule {name} ({address}).\n\nVous ne savez pas laquelle c'est ? Faites-la clignoter d'abord.\n\n**Ajouter** la garde aussi dans l'app Lepro, si elle y est. **Désappairer et ajouter** l'en retire : seul Home Assistant la pilotera.",
+        "title": "Ajouter une ampoule Lepro",
+        "description": "Ampoule {name} ({address}).\n\nVous ne savez pas laquelle c'est ? Faites-la clignoter d'abord : celle d'un voisin peut aussi apparaître.\n\n**Vous utilisez aussi l'app Lepro ?** L'ampoule n'accepte qu'une connexion à la fois. Quand l'app est ouverte, elle peut garder l'ampoule pour elle, et Home Assistant ne peut plus la piloter. Fermez l'app ou, mieux, supprimez-en l'ampoule.",
         "menu_options": {
           "identify": "Faire clignoter",
-          "add": "Ajouter",
-          "take_over": "Désappairer et ajouter"
+          "add": "Ajouter"
         }
       },
       "identify_failed": {
@@ -29,15 +28,6 @@
       "setup_failed": {
         "title": "{name}",
         "description": "L'ampoule {name} ({address}) n'a pas pu être configurée. Vérifiez qu'elle est à portée, puis continuez. Si elle ne clignote plus en bleu, elle est prête : il ne reste qu'à l'ajouter."
-      },
-      "take_over": {
-        "title": "{name}",
-        "description": "⚠️ **L'ampoule {name} ({address}) est-elle bien la vôtre ?** Elle vient de clignoter 3 fois. Celle d'un voisin peut aussi apparaître ici.\n\nSi vous continuez, l'app Lepro, ou ce qui pilote cette ampoule aujourd'hui, la perdra.",
-        "menu_options": {
-          "take_over_confirm": "Oui, c'est la mienne : désappairer et ajouter",
-          "take_over": "Faire clignoter de nouveau",
-          "bluetooth_confirm": "Retour"
-        }
       }
     },
     "error": {
@@ -49,9 +39,20 @@
       "already_in_progress": "Cette ampoule est en cours d'ajout.",
       "no_devices_found": "Aucune nouvelle ampoule Lepro à proximité. Fermez l'app Lepro. Si l'ampoule est déjà dans Home Assistant, supprimez-la d'abord. Puis réinitialisez-la : éteignez-la et rallumez-la 3 ou 4 fois, en attendant 2 secondes à chaque fois, jusqu'à ce qu'elle clignote en bleu, et réessayez.",
       "no_bluetooth": "Home Assistant n'a pas de Bluetooth qui fonctionne : il ne peut donc voir aucune ampoule. Branchez un adaptateur Bluetooth sur l'appareil qui fait tourner Home Assistant, ou installez un relais Bluetooth ESPHome près des ampoules. Vérifiez que Bluetooth apparaît dans Paramètres > Appareils et services, puis réessayez."
+    }
+  },
+  "exceptions": {
+    "unreachable": {
+      "message": "{name} est injoignable. Une ampoule n'accepte qu'une connexion à la fois : fermez l'app Lepro sur tous les téléphones, puis patientez un instant. Si l'app est fermée, vérifiez que l'ampoule est allumée et à portée Bluetooth."
     },
-    "progress": {
-      "take_over": "Désappairage de {name} et configuration pour Home Assistant. Cela prend environ 20 secondes : laissez l'ampoule allumée."
+    "refused": {
+      "message": "{name} a refusé la commande ({error}). Si elle clignote en bleu, elle a été réinitialisée : supprimez-la dans Home Assistant, puis ajoutez-la de nouveau."
+    }
+  },
+  "issues": {
+    "unreachable": {
+      "title": "{name} est injoignable",
+      "description": "Home Assistant n'a pas pu se connecter à {name}, qui est donc affichée comme indisponible. Ce n'est souvent pas une panne.\n\n**L'app Lepro est-elle ouverte sur un téléphone ?** L'ampoule n'accepte qu'une connexion à la fois. Tant que l'app la garde, rien d'autre ne peut la piloter. Fermez complètement l'app. Pour que cela ne se reproduise pas, supprimez l'ampoule de l'app Lepro : sinon, l'app la reprend chaque fois que vous l'ouvrez.\n\n**L'app est fermée ?** Vérifiez que l'ampoule est allumée, à portée Bluetooth, et qu'elle n'est pas utilisée par autre chose, comme un pont ESP32.\n\nHome Assistant réessaie environ toutes les 30 secondes. L'ampoule revient, et ce message disparaît, dès qu'elle répond."
     }
   }
 }

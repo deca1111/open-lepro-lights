@@ -15,6 +15,14 @@ UPDATE_INTERVAL = timedelta(minutes=5)
 # shows "unknown" until then.
 UNKNOWN_STATE_UPDATE_INTERVAL = timedelta(seconds=60)
 
+# After a command could not reach the bulb: until it answers again.
+UNREACHABLE_UPDATE_INTERVAL = timedelta(seconds=30)
+
+# Where the "not reachable" repair issue sends the user.
+ONE_CONNECTION_URL = (
+    "https://github.com/deca1111/open-lepro-lights#one-connection-at-a-time"
+)
+
 # Colour temperature range of the bulb, mapped onto its 0-1000 scale.
 MIN_KELVIN = 2700
 MAX_KELVIN = 6500

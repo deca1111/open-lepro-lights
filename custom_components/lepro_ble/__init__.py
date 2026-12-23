@@ -69,6 +69,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LeproConfigEntry) -> boo
 
     # Commands and reports update the coordinator: the entity reads only that.
     entry.async_on_unload(device.register_callback(coordinator.async_set_updated_data))
+    entry.async_on_unload(coordinator.async_clear_issue)
 
     await coordinator.async_config_entry_first_refresh()
 

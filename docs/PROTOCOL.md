@@ -137,6 +137,11 @@ forgets its setup, colour and brightness, and advertises `20` again. About
 10 seconds later it restarts, which cuts any connection: wait 15 seconds before
 bonding it again.
 
+Bonding does not give the bulb an owner. The static key depends only on the
+bulb's address, and no secret is exchanged: a bonded bulb still accepts sessions
+from any other controller, one at a time. After an unbond and a new bond by Home
+Assistant, the Lepro app could still control the bulb (seen on a B1, 2.0.23).
+
 A new bulb stops blinking after a few minutes and lights up warm white. It still
 advertises `20` and can still be bonded.
 
