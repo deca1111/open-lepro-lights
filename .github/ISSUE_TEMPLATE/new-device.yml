@@ -1,0 +1,58 @@
+name: Request a Lepro device
+description: Your Lepro bulb, strip or lamp is not supported yet, or not in the list.
+title: "New device: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping! No technical knowledge needed: fill in what you can. You can write in English or French.
+        Please do not post passwords, and blur any serial number.
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: Printed on the device or its box, for example B1.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Product page
+      description: Link to the shop page, if you have it.
+  - type: dropdown
+    id: app
+    attributes:
+      label: Which app does it use?
+      options:
+        - Lepro
+        - Lepro LampUX
+        - Another one
+        - I don't know
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Did you try it with this project?
+      options:
+        - Not yet
+        - It works
+        - It is found, but something does not work
+        - It is not found
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else
+      description: |
+        What happens, what you would like to control (effects, segments, power...).
+        If you can use a terminal, the result of `python -m lepro_ble scan` next to the device helps a lot.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can run a few tests on my device.
+        - label: I would like to write the code (pull request).
