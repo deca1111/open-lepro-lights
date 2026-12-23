@@ -89,8 +89,8 @@ installation par USB, débranchez-la puis rebranchez-la.
 ### Connecter une ampoule
 
 **Vous n'avez jamais besoin de l'app Lepro.** Une ampoule qui **clignote en
-bleu** attend d'être configurée, et Home Assistant s'en charge quand vous
-l'ajoutez.
+bleu** attend d'être configurée, et Home Assistant (ou le pont ESP32) s'en
+charge quand vous l'ajoutez.
 
 - **Ampoule neuve :** vissez-la et allumez-la. Elle devrait déjà clignoter en
   bleu.
@@ -110,16 +110,17 @@ la reconnaître, puis :
   seulement. Vérifiez que c'est bien la vôtre : celle d'un voisin peut
   apparaître aussi.
 
-Si vous réinitialisez une ampoule déjà présente dans Home Assistant,
-supprimez-la puis ajoutez-la de nouveau.
+Si vous réinitialisez une ampoule déjà présente dans Home Assistant ou dans le
+pont, supprimez-la puis ajoutez-la de nouveau.
 
 Au bout de quelques minutes, une ampoule arrête de clignoter et s'allume en
 blanc chaud. Elle attend toujours : ajoutez-la normalement.
 
 ### Retirer une ampoule
 
-Supprimez-la dans Home Assistant pendant qu'elle est allumée. Si c'est Home
-Assistant qui l'a configurée, elle clignote de nouveau en bleu, prête à servir
+Supprimez-la dans Home Assistant (ou appuyez sur **Retirer** dans la page du
+pont) pendant qu'elle est allumée. Si c'est Home Assistant ou le pont qui l'a
+configurée, elle clignote de nouveau en bleu, prête à servir
 ailleurs (Home Assistant peut proposer de la rajouter : ignorez-le). Si c'est
 l'app Lepro qui l'a configurée, elle continue de fonctionner avec l'app. Si
 elle était hors de portée ou éteinte, réinitialisez-la à la main comme
@@ -196,9 +197,13 @@ git.
    pourquoi). Une fois connecté, il enregistre le Wi-Fi, redémarre et le rejoint.
 4. De retour sur votre Wi-Fi, ouvrez **http://lepro.local** (ou l'adresse IP
    affichée dans le moniteur série).
-5. Allumez vos ampoules, fermez l'app Lepro, ouvrez **Réglages** et appuyez
-   sur **Ajouter** à côté de chaque ampoule trouvée. La plus proche a le plus
-   de barres ; **Faire clignoter** permet de savoir laquelle est laquelle.
+5. Faites clignoter l'ampoule en bleu
+   ([comment faire](#connecter-une-ampoule)), fermez l'app Lepro, ouvrez
+   **Réglages** et appuyez sur **Ajouter** à côté de l'ampoule trouvée : le
+   pont la configure et elle arrête de clignoter. La plus proche a le plus de
+   barres ; une fois les ampoules ajoutées, **Faire clignoter** permet de
+   savoir laquelle est laquelle. Une ampoule déjà configurée peut être ajoutée
+   sans réinitialisation.
 
 Pour changer de Wi-Fi plus tard, restez appuyé **5 secondes sur BOOT** : le
 réseau de configuration se rouvre (la LED clignote vite).

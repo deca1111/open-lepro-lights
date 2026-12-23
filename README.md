@@ -82,7 +82,8 @@ USB, unplug it and plug it back in.
 ### Connect a bulb
 
 **You never need the Lepro app.** A bulb that **blinks blue** is waiting to be
-set up, and Home Assistant does it when you add the bulb.
+set up, and Home Assistant (or the ESP32 bridge) does it when you add the
+bulb.
 
 - **New bulb:** screw it in and switch it on. It should already blink blue.
 - **Bulb already used with the Lepro app:** reset it. Switch it off, wait
@@ -98,17 +99,18 @@ Home Assistant, press **Blink** to recognise it, then:
 - **Unpair and add** removes it from the Lepro app, for Home Assistant only.
   Check that it is your bulb: a neighbour's can show up too.
 
-If you reset a bulb that is already in Home Assistant, delete it there and
-add it again.
+If you reset a bulb that is already in Home Assistant or in the bridge, remove
+it there and add it again.
 
 After a few minutes, a bulb stops blinking and lights up warm white. It is still
 waiting: add it as usual.
 
 ### Remove a bulb
 
-Delete it in Home Assistant while it is switched on. If Home Assistant set it
-up, it blinks blue again, ready to be used elsewhere (Home Assistant may offer
-to add it again: just ignore it). If the Lepro app set it up, it keeps working
+Delete it in Home Assistant (or press **Remove** on the bridge's page) while it
+is switched on. If Home Assistant or the bridge set it up, it blinks blue
+again, ready to be used elsewhere (Home Assistant may offer to add it again:
+just ignore it). If the Lepro app set it up, it keeps working
 with the app. If it was out of range or switched off, reset it by hand as
 above.
 
@@ -180,9 +182,11 @@ Optional, for development: copy `firmware/src/wifi_secrets.example.h` to
    why not). Once connected, it saves the Wi-Fi, restarts and joins it.
 4. Back on your home Wi-Fi, open **http://lepro.local** (or the IP address
    shown in the serial monitor).
-5. Switch your bulbs on, close the Lepro app, open **Settings** and press
-   **Add** next to each bulb found. The closest one has the most bars;
-   **Blink** makes a bulb blink so you know which is which.
+5. Make the bulb blink blue ([how](#connect-a-bulb)), close the Lepro app,
+   open **Settings** and press **Add** next to the bulb found: the bridge sets
+   it up, and it stops blinking. The closest one has the most bars;
+   once added, **Blink** makes a bulb blink so you know which is which. A bulb
+   that is already set up can be added without a reset.
 
 To move the bridge to another Wi-Fi later, hold **BOOT for 5 seconds**: the
 setup network opens again (the LED blinks fast).

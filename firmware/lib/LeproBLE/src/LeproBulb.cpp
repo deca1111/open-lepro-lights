@@ -11,6 +11,9 @@ static const NimBLEUUID NOTIFY_UUID("1e2aa503-7292-4263-a8f1-be907f039a1f");
 static constexpr uint32_t FALLBACK_EPOCH = 1796515200;  // 6 Dec 2026
 static constexpr uint32_t HANDSHAKE_TIMEOUT_MS = 3000;
 
+// Of both bond and unbond: u32 5A5AA5A5, u32 0.
+static const uint8_t BOND_PAYLOAD[8] = {0x5A, 0x5A, 0xA5, 0xA5};
+
 Print* LeproBulb::log = nullptr;
 bool LeproBulb::verbose = false;
 
@@ -34,18 +37,24 @@ LeproBulb::LeproBulb(const char* mac) {
 
 LeproBulb::~LeproBulb() {
   if (client_) {
+    // Notifications use this object and its queue until the link is really
+    // down: wait for it before freeing them.
+    if (client_->isConnected()) client_->disconnect();
+    for (int i = 0; linkUp_ && i < 200; i++) delay(5);
     client_->setClientCallbacks(nullptr, false);
-    NimBLEDevice::deleteClient(client_);  // disconnects if needed
+    NimBLEDevice::deleteClient(client_);
   }
   vQueueDelete(rxQueue_);
 }
 
 void LeproBulb::Callbacks::onDisconnect(NimBLEClient*, int reason) {
   bulb->dropReason_ = reason;
+  bulb->linkUp_ = false;
   bulb->dropped_ = true;
 }
 
-bool LeproBulb::connect(const NimBLEAddress& addr, uint32_t timeoutMs) {
+bool LeproBulb::connect(const NimBLEAddress& addr, bool bond,
+                        uint32_t timeoutMs) {
   if (link_ != Link::Offline) return true;
   if (!client_) {
     client_ = NimBLEDevice::createClient();
@@ -57,7 +66,9 @@ bool LeproBulb::connect(const NimBLEAddress& addr, uint32_t timeoutMs) {
   }
   client_->setConnectTimeout(timeoutMs);
   dropped_ = false;
+  linkUp_ = true;  // before connecting: the link may drop at once
   if (!client_->connect(addr)) {
+    linkUp_ = client_->isConnected();
     LOGF("[%s] connection failed\n", mac_);
     return false;
   }
@@ -85,6 +96,8 @@ bool LeproBulb::connect(const NimBLEAddress& addr, uint32_t timeoutMs) {
   uint32_t r = esp_random();
   lepro::sessionKey(macBytes_, r, keySession_);
   seq_ = 1;
+  bond_ = bond;
+  bonding_ = false;
   rxLen_ = 0;
   xQueueReset(rxQueue_);
 
@@ -143,6 +156,11 @@ void LeproBulb::poll() {
 
   if (link_ == Link::Handshake &&
       millis() - handshakeAt_ > HANDSHAKE_TIMEOUT_MS) {
+    if (bond_) {  // not usable until it is set up: start again
+      LOGF("[%s] no reply while setting up the bulb\n", mac_);
+      disconnect();
+      return;
+    }
     // Never seen in practice, but give the commands a chance anyway.
     LOGF("[%s] no handshake reply, carrying on anyway\n", mac_);
     link_ = Link::Ready;
@@ -182,6 +200,19 @@ bool LeproBulb::queryState() {
   static const char q[] = "[\"d1\",\"d2\",\"d3\",\"d4\",\"d5\"]";
   if (link_ == Link::Offline) return false;
   return sendEncrypted(lepro::CMD_DP_QUERY, (const uint8_t*)q, sizeof q);
+}
+
+bool LeproBulb::unbond(uint32_t timeoutMs) {
+  if (!ready()) return false;
+  unbonded_ = false;
+  if (!sendEncrypted(lepro::CMD_UNBOND, BOND_PAYLOAD, sizeof BOND_PAYLOAD))
+    return false;
+  uint32_t start = millis();
+  while (!unbonded_ && ready() && millis() - start < timeoutMs) {
+    delay(10);
+    poll();
+  }
+  return unbonded_;
 }
 
 bool LeproBulb::setPower(bool on) {
@@ -273,12 +304,34 @@ void LeproBulb::handleFrame(const lepro::Frame& f) {
 
   switch (f.cmd) {
     case lepro::CMD_DEVINFO:
-    case lepro::CMD_DEVINFO_ALT:
-      if (link_ == Link::Handshake) {
+      if (link_ == Link::Handshake && !bonding_) {
+        if (bond_) {
+          LOGF("[%s] new bulb: setting it up\n", mac_);
+          bonding_ = true;
+          handshakeAt_ = millis();
+          bondSent_ |= sendEncrypted(lepro::CMD_BOND, BOND_PAYLOAD,
+                                     sizeof BOND_PAYLOAD);
+          break;
+        }
         link_ = Link::Ready;
         LOGF("[%s] ready\n", mac_);
         queryState();
       }
+      break;
+    case lepro::CMD_BOND_REPLY:
+      if (link_ != Link::Handshake || !bonding_) break;
+      if (status != 0 && status != lepro::STATUS_ALREADY_BONDED) {
+        LOGF("[%s] setup refused (status %lu)\n", mac_, (unsigned long)status);
+        disconnect();
+        break;
+      }
+      link_ = Link::Ready;
+      LOGF("[%s] set up, ready\n", mac_);
+      queryState();
+      break;
+    case lepro::CMD_UNBOND_REPLY:
+      unbonded_ = status == 0;
+      LOGF("[%s] reset %s\n", mac_, unbonded_ ? "done" : "refused");
       break;
     case lepro::CMD_ACK:
       if (status != 0) LOGF("[%s] command rejected (status %lu)\n", mac_,

@@ -1,7 +1,9 @@
 // The bulbs of the bridge: saved list, discovery, connections.
 //
 // Golden rule: only control the bulbs the user added. In a block of flats,
-// the C3 also sees the neighbours' Lepro bulbs.
+// the C3 also sees the neighbours' Lepro bulbs. In the same way, a new bulb is
+// only set up right after the user added it: one that is reset later (to use it
+// with something else) is left alone until it is removed and added again.
 
 #include <Preferences.h>
 
@@ -9,7 +11,6 @@
 
 namespace bridge {
 
-static const NimBLEUUID SVC_UUID("1e2aa501-7292-4263-a8f1-be907f039a1f");
 static constexpr uint32_t SEEN_FRESH_MS = 10000;   // recent advertisement
 static constexpr uint32_t NEARBY_KEEP_MS = 60000;  // "nearby" list
 static constexpr uint32_t RETRY_MS = 5000;
@@ -27,17 +28,20 @@ struct Seen {
   char mac[18];
   uint8_t type;
   int8_t rssi;
+  lepro::Setup setup;
 };
 static QueueHandle_t seenQueue;
 
 class ScanCallbacks : public NimBLEScanCallbacks {
   void onResult(const NimBLEAdvertisedDevice* d) override {
-    if (d->getName() != "LP" && !d->isAdvertisingService(SVC_UUID)) return;
+    if (d->getName() != "LP") return;
     Seen s;
     strncpy(s.mac, d->getAddress().toString().c_str(), sizeof s.mac);
     s.mac[17] = 0;
     s.type = d->getAddress().getType();
     s.rssi = d->getRSSI();
+    std::string m = d->getManufacturerData();
+    s.setup = lepro::setupState((const uint8_t*)m.data(), m.size());
     xQueueSend(seenQueue, &s, 0);
   }
 };
@@ -51,6 +55,8 @@ static void save() {
   for (int i = 0; i < nSlots; i++) {
     prefs.putString(("m" + String(i)).c_str(), slots[i].bulb->mac());
     prefs.putString(("n" + String(i)).c_str(), slots[i].name);
+    prefs.putBool(("b" + String(i)).c_str(), slots[i].setUpHere);
+    prefs.putBool(("p" + String(i)).c_str(), slots[i].mayBond);
   }
   prefs.end();
 }
@@ -64,6 +70,8 @@ static void load() {
     if (mac.length() == 17) {
       slots[nSlots].bulb = new LeproBulb(mac.c_str());
       slots[nSlots].name = name.length() ? name : "Bulb " + String(i + 1);
+      slots[nSlots].setUpHere = prefs.getBool(("b" + String(i)).c_str(), false);
+      slots[nSlots].mayBond = prefs.getBool(("p" + String(i)).c_str(), false);
       nSlots++;
     }
   }
@@ -98,16 +106,24 @@ bool add(const String& macIn, const String& name) {
       s.addrKnown = true;
       s.lastSeen = f.lastSeen;
       s.rssi = f.rssi;
+      s.setup = f.setup;
+      s.mayBond = f.setup == lepro::Setup::New;
     }
   nSlots++;
   save();
   return true;
 }
 
-bool remove(const String& mac) {
+bool remove(const String& mac, bool* needsReset) {
   int i = find(mac);
   if (i < 0) return false;
-  delete slots[i].bulb;  // closes the connection
+  LeproBulb* b = slots[i].bulb;
+  // A bulb set up with the Lepro app is left as it is. One that is out of range
+  // cannot be reset: the user does it with the wall switch.
+  bool ours = slots[i].setUpHere || (slots[i].mayBond && b->bondSent());
+  bool reset = ours && b->unbond();
+  if (needsReset) *needsReset = ours && !reset;
+  delete b;  // closes the connection
   for (int j = i; j < nSlots - 1; j++) slots[j] = slots[j + 1];
   nSlots--;
   slots[nSlots] = Slot();
@@ -143,11 +159,18 @@ std::vector<Found> nearby() {
   return out;
 }
 
+// A listed bulb that was reset, not to be set up again: leave it alone, it may
+// be meant for the Lepro app or Home Assistant.
+static bool wasReset(const Slot& s) {
+  return s.setup == lepro::Setup::New && !s.mayBond;
+}
+
 const char* linkName(const Slot& s) {
   switch (s.bulb->link()) {
     case LeproBulb::Link::Ready: return "ready";
     case LeproBulb::Link::Handshake: return "connecting";
     default:
+      if (wasReset(s)) return "reset";
       return s.lastSeen && millis() - s.lastSeen < SEEN_FRESH_MS
                  ? "connecting"
                  : "offline";
@@ -186,6 +209,26 @@ void begin() {
   if (nSlots == 0) startDiscovery(60000);
 }
 
+// The bulb is set up: stop trying, and remember whether the bridge did it.
+static void bondOver(Slot& s, bool ours) {
+  s.mayBond = false;
+  s.setUpHere = ours;
+  save();
+}
+
+// What a listed bulb advertises about its setup.
+static void updateSetup(Slot& s, lepro::Setup setup) {
+  if (setup == lepro::Setup::Unknown) return;
+  s.setup = setup;
+  if (setup == lepro::Setup::Done && s.mayBond) {
+    // Set up although the bond was not confirmed: its reply was lost, or
+    // something else did it.
+    bondOver(s, s.bulb->bondSent());
+  } else if (wasReset(s) && s.setUpHere) {
+    bondOver(s, false);  // whoever sets it up next owns it
+  }
+}
+
 static void handleSeen() {
   Seen s;
   while (xQueueReceive(seenQueue, &s, 0) == pdTRUE) {
@@ -196,17 +239,19 @@ static void handleSeen() {
       slots[i].addrKnown = true;
       slots[i].lastSeen = millis();
       slots[i].rssi = s.rssi;
+      updateSetup(slots[i], s.setup);
       continue;
     }
     bool known = false;
     for (auto& f : found)
       if (f.mac == mac) {
         f.rssi = s.rssi;
+        if (s.setup != lepro::Setup::Unknown) f.setup = s.setup;
         f.lastSeen = millis();
         known = true;
       }
     if (!known && found.size() < 12)
-      found.push_back({mac, s.type, s.rssi, millis()});
+      found.push_back({mac, s.type, s.rssi, millis(), s.setup});
   }
 }
 
@@ -228,8 +273,14 @@ void loop() {
     Slot& s = slots[i];
     s.bulb->poll();
     runBlink(s);
+    if (s.mayBond && s.bulb->ready()) {
+      s.setup = lepro::Setup::Done;
+      bondOver(s, true);
+    }
     if (s.bulb->link() != LeproBulb::Link::Offline) continue;
     needScan = true;  // a bulb is missing: listen to advertisements
+    // One waiting to be set up must say again that it is new.
+    if (wasReset(s) || (s.mayBond && s.setup != lepro::Setup::New)) continue;
     if (!toConnect && s.addrKnown && millis() - s.lastSeen < SEEN_FRESH_MS &&
         (int32_t)(millis() - s.nextTry) >= 0)
       toConnect = &s;
@@ -240,7 +291,7 @@ void loop() {
     // The C3 Bluetooth controller cannot scan and connect at the same time:
     // stop the scan while connecting.
     if (scan->isScanning()) scan->stop();
-    if (!toConnect->bulb->connect(toConnect->addr))
+    if (!toConnect->bulb->connect(toConnect->addr, toConnect->mayBond))
       toConnect->nextTry = millis() + RETRY_MS;
     return;
   }

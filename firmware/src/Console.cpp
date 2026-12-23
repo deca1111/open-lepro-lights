@@ -38,7 +38,8 @@ static void list() {
     Serial.println();
   }
   for (const auto& f : bridge::nearby())
-    Serial.printf("  nearby: %s  %d dBm\n", f.mac.c_str(), f.rssi);
+    Serial.printf("  nearby: %s  %d dBm%s\n", f.mac.c_str(), f.rssi,
+                  f.setup == lepro::Setup::New ? "  new" : "");
 }
 
 static void run(String line) {

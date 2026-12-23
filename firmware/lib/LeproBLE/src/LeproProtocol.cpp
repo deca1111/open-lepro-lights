@@ -113,6 +113,14 @@ void handshakePlain(uint16_t mtu, uint32_t r, uint32_t epoch,
   putU32BE(out + 12, epoch);   // Unix time (the bulb has no clock)
 }
 
+Setup setupState(const uint8_t* data, size_t len) {
+  // Company 0x504C (little-endian), flags, 2 bytes, MAC address...
+  if (len < 11 || data[0] != 0x4C || data[1] != 0x50) return Setup::Unknown;
+  if (data[2] == 0x20) return Setup::New;
+  if (data[2] == 0xA0) return Setup::Done;
+  return Setup::Unknown;
+}
+
 bool parseMac(const char* text, uint8_t out[6]) {
   unsigned v[6];
   if (sscanf(text, "%x:%x:%x:%x:%x:%x", &v[0], &v[1], &v[2], &v[3], &v[4],

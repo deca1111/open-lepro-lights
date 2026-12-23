@@ -15,9 +15,11 @@ namespace lepro {
 // Commands (central -> bulb, then the bulb's reply)
 constexpr uint16_t CMD_SEARCH = 0x1000;      // handshake
 constexpr uint16_t CMD_DEVINFO = 0x1001;     //   reply: device information
-constexpr uint16_t CMD_BOND = 0x1002;        // logical bond (not needed)
+constexpr uint16_t CMD_BOND = 0x1002;        // sets up a new bulb, once
 constexpr uint16_t CMD_BOND_REPLY = 0x1003;  //   reply: u32 status
-constexpr uint16_t CMD_DEVINFO_ALT = 0x1005; // seen in older captures
+constexpr uint32_t STATUS_ALREADY_BONDED = 7;
+constexpr uint16_t CMD_UNBOND = 0x1004;      // back to a new bulb
+constexpr uint16_t CMD_UNBOND_REPLY = 0x1005;  //   reply: u32 status
 constexpr uint16_t CMD_DP_SET = 0x1100;      // write data points (JSON)
 constexpr uint16_t CMD_ACK = 0x1101;         //   reply: u32 status, 0 = OK
 constexpr uint16_t CMD_DP_QUERY = 0x1102;    // read data points
@@ -69,6 +71,12 @@ int parseFrame(const uint8_t* buf, size_t len, Frame& f);
 
 void putU32BE(uint8_t* p, uint32_t v);
 uint32_t getU32BE(const uint8_t* p);
+
+// What an advertising bulb says about itself. New = new or reset, blinking
+// blue: it must receive CMD_BOND once before it works.
+enum class Setup : uint8_t { Unknown, New, Done };
+// `data`: the advertised manufacturer data, company id included.
+Setup setupState(const uint8_t* data, size_t len);
 
 // "fc:e8:c0:11:6d:16" -> 6 bytes. Returns false if the format is invalid.
 bool parseMac(const char* text, uint8_t out[6]);

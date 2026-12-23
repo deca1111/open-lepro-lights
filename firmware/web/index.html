@@ -119,11 +119,14 @@ const TEXTS = {
     allOn: 'All on', allOff: 'All off', white: 'White', colour: 'Colour', off: 'Off',
     warm: 'Warm', neutral: 'Neutral', cool: 'Cool', hue: 'hue',
     connecting: 'Connecting…', offline: 'Out of range or switched off at the wall',
+    reset: 'Reset, blinks blue: remove it, then add it again to use it here',
+    needsReset: 'Removed, but the bulb could not be reset. To use it elsewhere, switch it off and on 3 or 4 times, waiting 2 s each time, until it blinks blue.',
     bulb: 'Bulb', rename: 'Rename', blink: 'Blink', remove: 'Remove',
     confirmRemove: n => `Remove “${n}”?`, noBulb: 'No bulbs yet.',
     add: 'Add', full: n => `Maximum reached (${n} bulbs per bridge).`, searching: 'Searching…',
     foundHint: 'More bars = closer. Close the Lepro app before adding.',
-    noneFound: 'Switch your Lepro bulbs on to see them here.',
+    noneFound: 'Switch your Lepro bulbs on to see them here. Still missing? Reset the bulb: switch it off and on 3 or 4 times, waiting 2 s each time, until it blinks blue.',
+    newBulb: 'New, blinks blue',
     apInfo: n => `The bridge opened its own network “${n}”. Enter your Wi-Fi to join it:`,
     connectedTo: (n, ip) => `Connected to “${n}” · ${ip} · `,
     changeWifi: 'To change Wi-Fi: hold the BOOT button of the bridge for 5 s, then join its setup network.',
@@ -143,11 +146,14 @@ const TEXTS = {
     allOn: 'Tout allumer', allOff: 'Tout éteindre', white: 'Blanc', colour: 'Couleur', off: 'Éteinte',
     warm: 'Chaud', neutral: 'Neutre', cool: 'Froid', hue: 'teinte',
     connecting: 'Connexion…', offline: 'Hors de portée ou éteinte au mur',
+    reset: 'Réinitialisée, clignote en bleu : retire-la puis ajoute-la pour l’utiliser ici',
+    needsReset: 'Ampoule retirée, mais elle n’a pas pu être réinitialisée. Pour l’utiliser ailleurs, éteins-la et rallume-la 3 ou 4 fois, en attendant 2 s à chaque fois, jusqu’à ce qu’elle clignote en bleu.',
     bulb: 'Ampoule', rename: 'Renommer', blink: 'Faire clignoter', remove: 'Retirer',
     confirmRemove: n => `Retirer « ${n} » ?`, noBulb: 'Aucune ampoule pour l’instant.',
     add: 'Ajouter', full: n => `Maximum atteint (${n} ampoules par pont).`, searching: 'Recherche en cours…',
     foundHint: 'Plus de barres = plus proche. Ferme l’app Lepro avant d’ajouter.',
-    noneFound: 'Allume tes ampoules Lepro pour les voir apparaître.',
+    noneFound: 'Allume tes ampoules Lepro pour les voir apparaître. Toujours rien ? Réinitialise l’ampoule : éteins-la et rallume-la 3 ou 4 fois, en attendant 2 s à chaque fois, jusqu’à ce qu’elle clignote en bleu.',
+    newBulb: 'Neuve, clignote en bleu',
     apInfo: n => `Le pont a créé son propre réseau « ${n} ». Indique ton Wi-Fi pour le rejoindre :`,
     connectedTo: (n, ip) => `Connecté à « ${n} » · ${ip} · `,
     changeWifi: 'Pour changer de Wi-Fi : reste appuyé 5 s sur le bouton BOOT du pont, puis connecte-toi à son réseau de configuration.',
@@ -276,7 +282,7 @@ function makeCard(b) {
   $('#cards').append(u.card);
 }
 
-const LINK = {ready: '', connecting: T.connecting, offline: T.offline};
+const LINK = {ready: '', connecting: T.connecting, offline: T.offline, reset: T.reset};
 function paint(mac) {
   const st = L[mac], u = UI[mac], b = S.bulbs.find(x => x.mac === mac) || {};
   const [bg, glow] = preview(st);
@@ -313,19 +319,21 @@ function renderSetup() {
       return H('div', {class: 'item'}, inp,
         H('button', {onclick: () => post('/api/rename', {mac: b.mac, name: inp.value}).then(refresh)}, T.rename),
         H('button', {onclick: () => post('/api/identify', {mac: b.mac})}, T.blink),
-        H('button', {class: 'ghost', onclick: () => confirm(T.confirmRemove(b.name)) && post('/api/remove', {mac: b.mac}).then(refresh)}, T.remove),
+        H('button', {class: 'ghost', onclick: () => confirm(T.confirmRemove(b.name)) && post('/api/remove', {mac: b.mac})
+          .then(r => { refresh(); if (r.needsReset) alert(T.needsReset); })}, T.remove),
         H('div', {class: 'mac', style: 'width:100%'}, b.mac));
     }) : [H('div', {class: 'item'}, H('small', {}, T.noBulb))]));
   }
   const full = S.bulbs.length >= S.max;
-  const fk = S.found.map(f => f.mac + Math.round(f.rssi / 6)).join() + full;
+  const fk = S.found.map(f => f.mac + f.new + Math.round(f.rssi / 6)).join() + full;
   if (fk !== foundKey) {
     foundKey = fk;
     $('#found').replaceChildren(...S.found.map(f => {
       const add = H('button', {class: 'pri', onclick: () =>
         post('/api/add', {mac: f.mac, name: `${T.bulb} ${S.bulbs.length + 1}`}).then(refresh)}, T.add);
       add.disabled = full;
-      return H('div', {class: 'item'}, H('span', {class: 'grow'}, bars(f.rssi), H('span', {class: 'mac'}, f.mac)), add);
+      return H('div', {class: 'item'}, H('span', {class: 'grow'}, bars(f.rssi), H('span', {class: 'mac'}, f.mac),
+        f.new ? H('small', {}, ' ' + T.newBulb) : ''), add);
     }));
   }
   $('#scanTxt').textContent = full ? T.full(S.max)
