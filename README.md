@@ -1,59 +1,65 @@
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/deca1111/open-lepro-lights/main/docs/images/banner.png" alt="Open Lepro Lights. Your bulbs answer to your home, not to a cloud." width="100%">
+
+[![Release](https://img.shields.io/github/v/release/deca1111/open-lepro-lights?style=flat-square&label=release&color=0b6fa8)](https://github.com/deca1111/open-lepro-lights/releases/latest)
+[![Home Assistant 2025.3+](https://img.shields.io/badge/Home%20Assistant-2025.3%2B-18bcf2?style=flat-square&logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
+[![Cloud: none](https://img.shields.io/badge/cloud-none-c22750?style=flat-square)](#why-local)
+[![MIT](https://img.shields.io/github/license/deca1111/open-lepro-lights?style=flat-square&color=231a33)](https://github.com/deca1111/open-lepro-lights/blob/main/LICENSE)
+
+**English** · [Français](https://github.com/deca1111/open-lepro-lights/blob/main/README.fr.md)
+
+</div>
+
 # Open Lepro Lights
 
-**Control your Lepro smart bulbs locally: no app, no cloud, ready for your
-smart home.**
+**Control Lepro smart bulbs over Bluetooth, from your own home. No cloud, no
+account, no Lepro app.**
 
-[🇫🇷 Version française](https://github.com/deca1111/open-lepro-lights/blob/main/README.fr.md)
+| | [Home Assistant integration](#home-assistant) | [ESP32 bridge](#esp32-bridge) |
+|---|---|---|
+| **For you if** | you use Home Assistant | you don't, and want a simple web page |
+| **You need** | Bluetooth in Home Assistant | a $3 ESP32-C3 board |
+| **You get** | your bulbs in dashboards, automations and voice assistants | `http://lepro.local` on every phone and computer |
+| **Start** | [Install the integration](#home-assistant) | [Install from your browser](https://deca1111.github.io/open-lepro-lights/) |
 
-**[⚡ Install from your browser](https://deca1111.github.io/open-lepro-lights/)** (Chrome or Edge on a computer):
-plug in an ESP32-C3, click Install, done. No tools to install.
+## Why local
 
-Control **Lepro Bluetooth smart bulbs** (tested on the **Lepro B1**) from a
-**$3 ESP32-C3** board, **without the Lepro app and without the cloud**. The
-bridge talks to the bulbs over Bluetooth Low Energy and gives you a web page
-on your Wi-Fi: on/off, brightness, white temperature and a colour wheel,
-from any phone or computer.
+<img src="https://raw.githubusercontent.com/deca1111/open-lepro-lights/main/docs/images/local.png" alt="With a cloud integration, commands leave your home, go through Lepro's servers and come back. With Open Lepro Lights, Home Assistant talks to the bulb directly over Bluetooth." width="100%">
 
-<p align="center"><img src="https://raw.githubusercontent.com/deca1111/open-lepro-lights/main/docs/screenshot.png" width="300" alt="Web page of the bridge on a phone: switch, brightness, colour wheel"></p>
+Other Lepro integrations for Home Assistant sign in to your Lepro account and
+send every command through Lepro's servers. This one talks to the bulb directly.
 
-Lepro bulbs only work with the Lepro app, or with Alexa and Google Home
-through Lepro's cloud. There is no official Home Assistant, HomeKit or Matter
-support. This project is a first step to fix that: the BLE protocol has been
-[documented](https://github.com/deca1111/open-lepro-lights/blob/main/docs/PROTOCOL.md), the bridge drives the bulbs entirely on your
-local network, and a [Home Assistant integration](#home-assistant) (beta)
-does the same without extra hardware.
+| | Open Lepro Lights | Cloud integrations |
+|---|---|---|
+| **Lepro account** | not needed | e-mail and password |
+| **Lepro app** | never needed, even for a new bulb | needed to set up the devices |
+| **Your commands** | stay between Home Assistant and the bulb | go through Lepro's servers |
+| **Internet down** | keeps working | stops working |
+| **Usage tracking** | none: there is no server | up to the cloud service |
+| **Devices** | Bluetooth bulbs, tested on the B1 | many: bulbs, strips, lamps, plugs |
+| **Scenes and effects** | not yet | yes |
 
-## Features
-
-- Up to **3 bulbs** per bridge, found by a Bluetooth scan and added from the
-  page.
-- Web page for phone and desktop, in English or French: switch,
-  brightness, warm/cool white, colour wheel and presets, "all on / all
-  off", rename, blink to identify.
-- Works on your home Wi-Fi at **http://lepro.local**, or on its own
-  setup network the first time.
-- Reads the real state of each bulb when it connects.
-- **BOOT button** on the board: short press toggles all bulbs, long press
-  cycles colours.
-- Serial console for testing and debugging.
-- No cloud, no account, nothing leaves your home.
+Got Lepro strips or plugs, or want the app's scenes? A cloud integration such
+as [Lepro Cloud](https://github.com/Wheemer/lepro-cloud) or
+[Lepro LED](https://github.com/Sanji78/lepro_led) is the better choice today.
 
 ## Home Assistant
 
-A custom integration lets Home Assistant control the bulbs directly over
-Bluetooth, with no cloud and no account. It is **new in 0.3.0 and in beta**:
-the protocol and the bulb control are tested on a Lepro B1 (firmware
-2.0.23), but the integration itself needs more testing. Please
-[open an issue](https://github.com/deca1111/open-lepro-lights/issues) with feedback, and attach the diagnostics
-(**Settings → Devices & services →** the device **→ Download diagnostics**).
+On/off, brightness, warm to cool white, and colours. Home Assistant finds the
+bulb by itself; you only confirm.
 
-**Requirements:** Home Assistant 2025.3 or newer with Bluetooth, either a local adapter or an
-[ESPHome Bluetooth proxy](https://esphome.io/components/bluetooth_proxy.html)
-with active connections.
+> **Beta, new in 0.3.0.** Tested on a Lepro B1 with Home Assistant 2026.2 and
+> 2026.12. [Tell us how it goes](https://github.com/deca1111/open-lepro-lights/issues), good or bad.
+
+**You need** Home Assistant 2025.3 or newer with Bluetooth: a local adapter, or
+an [ESPHome Bluetooth proxy](https://esphome.io/components/bluetooth_proxy.html).
 
 **1. Install the integration** (once):
 
-*Home Assistant 2026.11 or newer:*
+[![Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=deca1111&repository=open-lepro-lights&category=integration)
+
+*Home Assistant 2026.11 or newer:* press the button above, or
 
 1. Open **Settings → Marketplace** and select **Add from link** (top right).
 2. Paste `https://github.com/deca1111/open-lepro-lights` and select **Add**.
@@ -114,6 +120,8 @@ just ignore it). If the Lepro app set it up, it keeps working
 with the app. If it was out of range or switched off, reset it by hand as
 above.
 
+### Good to know
+
 Each bulb becomes a light with on/off, brightness, white temperature and
 colour. The integration connects on demand and disconnects after 15 s of
 inactivity. State is polled every 5 minutes, so a change made in the Lepro
@@ -127,6 +135,25 @@ accepts one Bluetooth connection at a time. Closing the Lepro app helps too.
 Apple Home should then work through Home Assistant's HomeKit Bridge (not
 tested yet).
 
+## ESP32 bridge
+
+<img src="https://raw.githubusercontent.com/deca1111/open-lepro-lights/main/docs/screenshot.png" align="right" width="220" alt="Web page of the bridge on a phone: switch, brightness, colour wheel">
+
+No Home Assistant? A **$3 ESP32-C3 board** becomes a small bridge with its own
+web page, in English or French:
+
+- up to 3 bulbs, on every phone and computer of your Wi-Fi;
+- brightness, warm to cool white, colour wheel, all on or off;
+- a button on the board to switch every bulb;
+- new bulbs set up in one tap, without the Lepro app.
+
+**[Install it from your browser](https://deca1111.github.io/open-lepro-lights/)**, in Chrome or Edge on a computer:
+plug in the board, press Install, done.
+
+[Setup, button, console and troubleshooting →](https://github.com/deca1111/open-lepro-lights/blob/main/docs/BRIDGE.md)
+
+<br clear="right">
+
 ## Compatibility
 
 | Bulb | Firmware | Status |
@@ -134,113 +161,26 @@ tested yet).
 | Lepro B1 | 2.0.23 | ✅ works |
 | Other Lepro bulbs that use the Lepro app over Bluetooth | ? | probably, [please report](https://github.com/deca1111/open-lepro-lights/issues) |
 
-The bulb must be reachable over Bluetooth from the bridge or from Home
-Assistant's adapter or proxy (same room or the next one). **Close the Lepro
-app** while the bridge is running: the bridge keeps a connection open to each
-bulb. The Home Assistant integration is beta, see above.
+The bulb must be within Bluetooth range: the same room or the next one. It
+accepts one connection at a time, so close the Lepro app if you still use it.
 
-## What you need
+## Troubleshooting
 
-- An **ESP32-C3** board. Developed on an "ESP32-C3 Super Mini" (about $3);
-  any ESP32-C3 should work.
-- A USB data cable and a computer with Chrome or Edge (or
-  [PlatformIO](https://platformio.org/) to build from source).
-- A 2.4 GHz Wi-Fi network (the ESP32-C3 cannot use 5 GHz).
-
-## Install
-
-**From your browser (easiest):** open the [web installer](https://deca1111.github.io/open-lepro-lights/) in Chrome
-or Edge on a computer, plug in the board and press **Install**. When it is
-done, choose **Logs & console**: the setup network's password shows up
-within 5 seconds (do not press *Reset device*, it cuts the console on these
-boards). You can also download the image from the
-[latest release](https://github.com/deca1111/open-lepro-lights/releases/latest) and flash it at offset 0 with any
-ESP32 flasher.
-
-**From source**, with [PlatformIO](https://platformio.org/):
-
-```sh
-git clone https://github.com/deca1111/open-lepro-lights.git
-cd open-lepro-lights/firmware
-pio run -t upload        # build and flash
-pio device monitor       # watch the logs (115200 baud)
-```
-
-Optional, for development: copy `firmware/src/wifi_secrets.example.h` to
-`firmware/src/wifi_secrets.h` and fill in your Wi-Fi. The file is ignored by git.
-
-## First setup
-
-1. Power the board. With no Wi-Fi configured, it opens its own network
-   **`lepro-XXXX`**. The password is **printed in the serial monitor**
-   every 5 seconds until a phone joins (it is random and different for each
-   board).
-2. Join that network with your phone. The setup page opens by itself
-   (otherwise go to http://192.168.4.1).
-3. Enter your home Wi-Fi in **Settings → Wi-Fi**. The bridge tries it while
-   keeping its setup network open, and the page tells you if it worked (or
-   why not). Once connected, it saves the Wi-Fi, restarts and joins it.
-4. Back on your home Wi-Fi, open **http://lepro.local** (or the IP address
-   shown in the serial monitor).
-5. Make the bulb blink blue ([how](#connect-a-bulb)), close the Lepro app,
-   open **Settings** and press **Add** next to the bulb found: the bridge sets
-   it up, and it stops blinking. The closest one has the most bars;
-   once added, **Blink** makes a bulb blink so you know which is which. A bulb
-   that is already set up can be added without a reset.
-
-To move the bridge to another Wi-Fi later, hold **BOOT for 5 seconds**: the
-setup network opens again (the LED blinks fast).
-
-> The page follows the language of your phone (English or French). Add
-> `?lang=en` or `?lang=fr` to the address to force one.
-
-## Board button and LED
-
-| Action | Effect |
-|---|---|
-| Short press on BOOT | all bulbs on / off |
-| Long press (over 0.6 s) | next colour on all bulbs |
-| Hold 5 s | open the Wi-Fi setup network |
-
-LED: steady when every bulb is connected, slow blink while connecting, fast
-blink when the setup network is open.
-
-## Serial console
-
-Type `help` in the serial monitor. A few commands:
-
-```
-list                  bulbs added and nearby
-scan                  look for bulbs for 20 s
-add <mac> [name]      add a bulb
-1 on | 1 off | 1 t    switch bulb 1 on, off, toggle
-1 w 800 0             white, brightness 800/1000, warmest
-1 c 120               colour, hue 120 (green)
-wifi                  Wi-Fi status and setup password
-v                     show raw frames
-```
+- **Home Assistant does not find a bulb, or its state stays unknown.** Close
+  the Lepro app on every phone, check that the bulb is in range, then reset
+  it until it blinks blue and add it (again): see
+  [Connect a bulb](#connect-a-bulb).
 
 ## Security
 
 - **The bulbs themselves have no protection.** Anyone within Bluetooth range
   who knows the protocol, or has the Lepro app, can control them. This was
   already the case before this project.
-- **The bridge does not expose your Wi-Fi.** Bulbs cannot reach the network
-  through it: the bridge only sends them commands and reads their state.
-- **Anyone on your Wi-Fi can use the page**, like most smart home devices.
-  Other websites cannot send it commands: every request must come from the
-  bridge's own page and address.
-- **The setup network** only opens when there is no working Wi-Fi or after
-  holding BOOT for 5 s. Its password is random for each board. If your
-  router restarts, the bridge keeps trying your Wi-Fi instead of falling
-  back to the setup network.
-- Someone holding the board can read your Wi-Fi password from its memory, as
-  with almost any connected device.
 
 ## How it works
 
-The bridge connects to each bulb as a BLE central, opens an encrypted
-session, then sends small JSON commands such as `{"d1":1}`. The full
+Home Assistant or the bridge connects to each bulb over Bluetooth Low Energy,
+opens an encrypted session, then sends small JSON commands such as `{"d1":1}`. The full
 protocol is described in [docs/PROTOCOL.md](https://github.com/deca1111/open-lepro-lights/blob/main/docs/PROTOCOL.md).
 
 ```
@@ -266,23 +206,6 @@ does the same job for Python projects: `pip install lepro-ble`.
   Home should work through Home Assistant's HomeKit Bridge (not tested yet).
 - Battery-powered wall buttons talking to the bridge (ESP-NOW).
 - HomeKit directly on the bridge.
-
-## Troubleshooting
-
-- **The bridge does not join my Wi-Fi.** Check that the network is 2.4 GHz
-  and the name is exact: the serial monitor lists the networks it can see.
-  Super Mini boards have a weak antenna, so the bridge already lowers its
-  transmit power, which helps a lot.
-- **Home Assistant does not find a bulb, or its state stays unknown.** Close
-  the Lepro app on every phone, check that the bulb is in range, then reset
-  it until it blinks blue and add it (again): see
-  [Connect a bulb](#connect-a-bulb).
-- **A bulb shows "Out of range or switched off at the wall".** Check its
-  wall switch, close the Lepro app on every
-  phone, move the bridge closer, or power-cycle the bulb.
-- **http://lepro.local does not open.** Some Android phones do not support
-  `.local` names: use the IP address shown in the serial monitor and in
-  **Settings → Wi-Fi**.
 
 ## Contributing
 

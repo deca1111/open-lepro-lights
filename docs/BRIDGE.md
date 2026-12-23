@@ -1,0 +1,127 @@
+# ESP32 bridge
+
+Control Lepro bulbs from a web page on your Wi-Fi, without Home Assistant.
+[← Back to the project](https://github.com/deca1111/open-lepro-lights/blob/main/README.md) · [Français](https://github.com/deca1111/open-lepro-lights/blob/main/docs/BRIDGE.fr.md)
+
+## Features
+
+- Up to **3 bulbs** per bridge, found by a Bluetooth scan and added from the
+  page.
+- Web page for phone and desktop, in English or French: switch,
+  brightness, warm/cool white, colour wheel and presets, "all on / all
+  off", rename, blink to identify.
+- Works on your home Wi-Fi at **http://lepro.local**, or on its own
+  setup network the first time.
+- Reads the real state of each bulb when it connects.
+- **BOOT button** on the board: short press toggles all bulbs, long press
+  cycles colours.
+- Serial console for testing and debugging.
+- No cloud, no account, nothing leaves your home.
+
+## What you need
+
+- An **ESP32-C3** board. Developed on an "ESP32-C3 Super Mini" (about $3);
+  any ESP32-C3 should work.
+- A USB data cable and a computer with Chrome or Edge (or
+  [PlatformIO](https://platformio.org/) to build from source).
+- A 2.4 GHz Wi-Fi network (the ESP32-C3 cannot use 5 GHz).
+
+## Install
+
+**From your browser (easiest):** open the [web installer](https://deca1111.github.io/open-lepro-lights/) in Chrome
+or Edge on a computer, plug in the board and press **Install**. When it is
+done, choose **Logs & console**: the setup network's password shows up
+within 5 seconds (do not press *Reset device*, it cuts the console on these
+boards). You can also download the image from the
+[latest release](https://github.com/deca1111/open-lepro-lights/releases/latest) and flash it at offset 0 with any
+ESP32 flasher.
+
+**From source**, with [PlatformIO](https://platformio.org/):
+
+```sh
+git clone https://github.com/deca1111/open-lepro-lights.git
+cd open-lepro-lights/firmware
+pio run -t upload        # build and flash
+pio device monitor       # watch the logs (115200 baud)
+```
+
+Optional, for development: copy `firmware/src/wifi_secrets.example.h` to
+`firmware/src/wifi_secrets.h` and fill in your Wi-Fi. The file is ignored by git.
+
+## First setup
+
+1. Power the board. With no Wi-Fi configured, it opens its own network
+   **`lepro-XXXX`**. The password is **printed in the serial monitor**
+   every 5 seconds until a phone joins (it is random and different for each
+   board).
+2. Join that network with your phone. The setup page opens by itself
+   (otherwise go to http://192.168.4.1).
+3. Enter your home Wi-Fi in **Settings → Wi-Fi**. The bridge tries it while
+   keeping its setup network open, and the page tells you if it worked (or
+   why not). Once connected, it saves the Wi-Fi, restarts and joins it.
+4. Back on your home Wi-Fi, open **http://lepro.local** (or the IP address
+   shown in the serial monitor).
+5. Make the bulb blink blue ([how](https://github.com/deca1111/open-lepro-lights/blob/main/README.md#connect-a-bulb)), close the Lepro app,
+   open **Settings** and press **Add** next to the bulb found: the bridge sets
+   it up, and it stops blinking. The closest one has the most bars;
+   once added, **Blink** makes a bulb blink so you know which is which. A bulb
+   that is already set up can be added without a reset.
+
+To move the bridge to another Wi-Fi later, hold **BOOT for 5 seconds**: the
+setup network opens again (the LED blinks fast).
+
+> The page follows the language of your phone (English or French). Add
+> `?lang=en` or `?lang=fr` to the address to force one.
+
+## Board button and LED
+
+| Action | Effect |
+|---|---|
+| Short press on BOOT | all bulbs on / off |
+| Long press (over 0.6 s) | next colour on all bulbs |
+| Hold 5 s | open the Wi-Fi setup network |
+
+LED: steady when every bulb is connected, slow blink while connecting, fast
+blink when the setup network is open.
+
+## Serial console
+
+Type `help` in the serial monitor. A few commands:
+
+```
+list                  bulbs added and nearby
+scan                  look for bulbs for 20 s
+add <mac> [name]      add a bulb
+1 on | 1 off | 1 t    switch bulb 1 on, off, toggle
+1 w 800 0             white, brightness 800/1000, warmest
+1 c 120               colour, hue 120 (green)
+wifi                  Wi-Fi status and setup password
+v                     show raw frames
+```
+
+## Security
+
+- **The bridge does not expose your Wi-Fi.** Bulbs cannot reach the network
+  through it: the bridge only sends them commands and reads their state.
+- **Anyone on your Wi-Fi can use the page**, like most smart home devices.
+  Other websites cannot send it commands: every request must come from the
+  bridge's own page and address.
+- **The setup network** only opens when there is no working Wi-Fi or after
+  holding BOOT for 5 s. Its password is random for each board. If your
+  router restarts, the bridge keeps trying your Wi-Fi instead of falling
+  back to the setup network.
+- Someone holding the board can read your Wi-Fi password from its memory, as
+  with almost any connected device.
+
+## Troubleshooting
+
+- **The bridge does not join my Wi-Fi.** Check that the network is 2.4 GHz
+  and the name is exact: the serial monitor lists the networks it can see.
+  Super Mini boards have a weak antenna, so the bridge already lowers its
+  transmit power, which helps a lot.
+- **A bulb shows "Out of range or switched off at the wall".** Check its
+  wall switch, close the Lepro app on every
+  phone, move the bridge closer, or power-cycle the bulb.
+- **http://lepro.local does not open.** Some Android phones do not support
+  `.local` names: use the IP address shown in the serial monitor and in
+  **Settings → Wi-Fi**.
