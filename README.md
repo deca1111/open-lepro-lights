@@ -51,16 +51,33 @@ the protocol and the bulb control are tested on a Lepro B1 (firmware
 [ESPHome Bluetooth proxy](https://esphome.io/components/bluetooth_proxy.html)
 with active connections.
 
-**Install with [HACS](https://hacs.xyz/):**
+**1. Install the integration** (once):
 
-1. In HACS, open the **⋮** menu (top right) → **Custom repositories**.
-2. Paste `https://github.com/deca1111/open-lepro-lights`, choose the type
-   **Integration**, and add it.
-3. Download **Open Lepro Lights**, then restart Home Assistant.
-4. Make the bulb blink blue, see [below](#connect-a-bulb).
-5. It appears under **Settings → Devices & services** as a discovered device.
-   Otherwise use **Add integration → Open Lepro Lights**. Confirm, and it
-   stops blinking: it is ready.
+*Home Assistant 2026.11 or newer:*
+
+1. Open **Settings → Marketplace** and select **Add from link** (top right).
+2. Paste `https://github.com/deca1111/open-lepro-lights` and select **Add**.
+   Home Assistant asks you to connect a free GitHub account, needed for
+   projects that are not in its catalog yet.
+3. Open **Open Lepro Lights** in the list and select **Install**.
+
+*Older versions, with [HACS](https://hacs.xyz/):* open the **⋮** menu (top
+right) → **Custom repositories**, paste the same address, choose the type
+**Integration** and add it. Download **Open Lepro Lights**, then restart Home
+Assistant.
+
+**2. Add your bulb:**
+
+1. Make the bulb blink blue, see [below](#connect-a-bulb).
+2. It appears under **Settings → Devices & services** as a discovered device.
+   Otherwise use **Add integration → Open Lepro Lights**.
+3. Confirm. The bulb stops blinking: it is ready.
+
+**No Bluetooth near the bulbs?** A $3 ESP32 board with
+[ESPHome's Bluetooth proxy](https://esphome.io/components/bluetooth_proxy.html)
+lends its Bluetooth to Home Assistant. This is not the bridge of this project:
+a board runs one or the other. If the board stays silent after flashing over
+USB, unplug it and plug it back in.
 
 ### Connect a bulb
 

@@ -56,18 +56,35 @@ Télécharger les diagnostics**).
 soit un [proxy Bluetooth ESPHome](https://esphome.io/components/bluetooth_proxy.html)
 avec connexions actives.
 
-**Installation avec [HACS](https://hacs.xyz/) :**
+**1. Installez l'intégration** (une seule fois) :
 
-1. Dans HACS, ouvrez le menu **⋮** (en haut à droite) → **Dépôts
-   personnalisés**.
-2. Collez `https://github.com/deca1111/open-lepro-lights`, choisissez le type
-   **Intégration** et ajoutez-le.
-3. Téléchargez **Open Lepro Lights**, puis redémarrez Home Assistant.
-4. Faites clignoter l'ampoule en bleu, voir
+*Home Assistant 2026.11 ou plus récent :*
+
+1. Ouvrez **Paramètres → Marketplace** et choisissez l'ajout par lien (**Add
+   from link**, en haut à droite).
+2. Collez `https://github.com/deca1111/open-lepro-lights` et ajoutez-le. Home
+   Assistant demande de connecter un compte GitHub gratuit, nécessaire pour
+   les projets qui ne sont pas encore dans son catalogue.
+3. Ouvrez **Open Lepro Lights** dans la liste et installez-la.
+
+*Versions plus anciennes, avec [HACS](https://hacs.xyz/) :* ouvrez le menu
+**⋮** (en haut à droite) → **Dépôts personnalisés**, collez la même adresse,
+choisissez le type **Intégration** et ajoutez-le. Téléchargez **Open Lepro
+Lights**, puis redémarrez Home Assistant.
+
+**2. Ajoutez votre ampoule :**
+
+1. Faites clignoter l'ampoule en bleu, voir
    [ci-dessous](#connecter-une-ampoule).
-5. Elle apparaît dans **Paramètres → Appareils et services** comme appareil
-   découvert. Sinon, utilisez **Ajouter une intégration → Open Lepro
-   Lights**. Validez : elle arrête de clignoter, elle est prête.
+2. Elle apparaît dans **Paramètres → Appareils et services** comme appareil
+   découvert. Sinon, utilisez **Ajouter une intégration → Open Lepro Lights**.
+3. Validez. L'ampoule arrête de clignoter : elle est prête.
+
+**Pas de Bluetooth près des ampoules ?** Une carte ESP32 à 3 $ avec le
+[proxy Bluetooth d'ESPHome](https://esphome.io/components/bluetooth_proxy.html)
+prête son Bluetooth à Home Assistant. Ce n'est pas le pont de ce projet : une
+carte fait tourner l'un ou l'autre. Si la carte reste muette après son
+installation par USB, débranchez-la puis rebranchez-la.
 
 ### Connecter une ampoule
 
