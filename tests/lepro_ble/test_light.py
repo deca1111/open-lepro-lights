@@ -398,10 +398,8 @@ async def test_firmware_version_learned_later(
     mock_device.firmware_version = None
     entry = await _setup_entry(hass)
     registry = dr.async_get(hass)
-    device = registry.async_get_device(
-        connections={(dr.CONNECTION_BLUETOOTH, ADDRESS)}
-    )
-    assert device is not None
+    [device] = dr.async_entries_for_config_entry(registry, entry.entry_id)
+    assert (dr.CONNECTION_BLUETOOTH, ADDRESS) in device.connections
     assert device.sw_version is None
 
     mock_device.firmware_version = "2.0.23"
